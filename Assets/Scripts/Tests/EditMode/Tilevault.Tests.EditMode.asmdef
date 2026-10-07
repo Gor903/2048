@@ -3,6 +3,7 @@
     "rootNamespace": "Tilevault.Tests",
     "references": [
         "Tilevault.Core",
+        "Tilevault.Game",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
