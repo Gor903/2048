@@ -154,8 +154,11 @@ namespace Tilevault.Editor
             else
             {
                 string manifest = File.ReadAllText(ReleaseSettings.ManifestPath);
-                if (!ReleaseSettings.RequiresInternet && !manifest.Contains("permission.INTERNET"))
-                    problems.Add("Custom manifest no longer removes the INTERNET permission.");
+                bool stripsInternet = manifest.Contains("permission.INTERNET\" tools:node=\"remove\"");
+                if (stripsInternet == ReleaseSettings.RequiresInternet)
+                    problems.Add(ReleaseSettings.RequiresInternet
+                        ? "Custom manifest removes the INTERNET permission, which ads need."
+                        : "Custom manifest no longer removes the INTERNET permission.");
 
                 // This manifest replaces unityLibrary's, so without a launcher activity the app installs but cannot start.
                 if (!manifest.Contains("android.intent.category.LAUNCHER"))
@@ -166,6 +169,11 @@ namespace Tilevault.Editor
                     problems.Add($"Custom manifest does not name {ReleaseSettings.ActivityClass}, " +
                                  "which is the activity the GameActivity application entry needs.");
             }
+
+            // Test IDs in a store build would serve no paid ads and break AdMob policy.
+            if (!AdIdsBuildStep.HasLiveIds)
+                problems.Add($"AdMob IDs are not set: {AdIdsBuildStep.AppIdVar}, {AdIdsBuildStep.BannerIdVar} " +
+                             $"and {AdIdsBuildStep.RewardedIdVar} must all be in the environment.");
 
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).ToArray();
             if (scenes.Length != 1)

@@ -461,10 +461,6 @@ namespace Tilevault.Game.Screens
             overOverlay.SetActive(true);
 
             App.I.Save.ClearGame();
-
-            // The interstitial, if any, belongs here and nowhere else.
-            App.I.Ads.NoteGameFinished();
-            App.I.Ads.TryShowInterstitial();
         }
 
         void SubmitScore()

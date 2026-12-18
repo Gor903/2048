@@ -40,6 +40,7 @@ namespace Tilevault.Game
         ThemesScreen themesScreen;
         SettingsScreen settings;
 
+        SafeAreaFitter safeArea;
         Image background;
         Camera cam;
 
@@ -64,7 +65,8 @@ namespace Tilevault.Game
             Themes.Changed += ApplyTheme;
             ApplyTheme();
 
-            Ads.Init(null);
+            Ads.BannerHeightChanged += () => safeArea.BottomInsetPixels = Ads.BannerHeightPixels;
+            Ads.Init();
             Stack.Replace(home);
         }
 
@@ -100,7 +102,11 @@ namespace Tilevault.Game
             Save = new SaveService();
             Themes = new ThemeService(Save);
             Haptics = new HapticsService(Save);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Ads = new AdMobAdService();
+#else
             Ads = new NullAdService();
+#endif
 
             var audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
@@ -140,7 +146,7 @@ namespace Tilevault.Game
 
             SafeRoot = UIFactory.Rect("SafeArea", canvasGo.transform);
             UIFactory.Fill(SafeRoot);
-            SafeRoot.gameObject.AddComponent<SafeAreaFitter>();
+            safeArea = SafeRoot.gameObject.AddComponent<SafeAreaFitter>();
 
             OverlayRoot = UIFactory.Rect("Overlays", canvasGo.transform);
             UIFactory.Fill(OverlayRoot);

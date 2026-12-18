@@ -12,21 +12,15 @@ namespace Tilevault.Game.Services
     // The single ad seam, so the game builds, runs and tests with no ad SDK present.
     public interface IAdService
     {
-        bool Initialised { get; }
-        bool ConsentResolved { get; }
+        // Screen pixels the bottom banner covers; the UI sits above it.
+        float BannerHeightPixels { get; }
+        event Action BannerHeightChanged;
 
-        void Init(Action onReady);
-
-        void ShowBanner();
-        void HideBanner();
-
-        bool TryShowInterstitial();
+        void Init();
 
         // Called with false on no fill, no network or a dismissed ad.
         void ShowRewarded(RewardedPlacement placement, Action<bool> onReward);
 
         void ShowPrivacyOptions();
-
-        void NoteGameFinished();
     }
 }
