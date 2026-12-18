@@ -15,19 +15,12 @@ namespace Tilevault.Game.Screens
         UiButton reset;
         UiButton back;
 
-
         protected override void BuildContent()
         {
             App app = App.I;
             Theme theme = app.Theme;
 
-            heading = UIFactory.Label(Root, Strings.Get(Strings.Key.Settings), 64, theme.HeadingText,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Heading");
-            heading.rectTransform.anchorMin = new Vector2(0, 1);
-            heading.rectTransform.anchorMax = new Vector2(1, 1);
-            heading.rectTransform.pivot = new Vector2(0.5f, 1f);
-            heading.rectTransform.anchoredPosition = new Vector2(0, -60);
-            heading.rectTransform.sizeDelta = new Vector2(0, 90);
+            heading = UIFactory.TopLabel(Root, Strings.Get(Strings.Key.Settings), 64, theme.HeadingText, 60, 90);
 
             VerticalLayoutGroup column = UIFactory.Column(Root, 24, new RectOffset(70, 70, 0, 0), "Options");
             var columnRect = (RectTransform)column.transform;
@@ -74,17 +67,11 @@ namespace Tilevault.Game.Screens
                     });
             });
 
-            back = UIFactory.Button(Root, Strings.Get(Strings.Key.BackToHome),
-                theme.ButtonFill, theme.ButtonText, () =>
-                {
-                    app.Audio.PlayButton();
-                    app.Back();
-                }, 36, 14);
-            back.RectTransform.anchorMin = new Vector2(0.5f, 0f);
-            back.RectTransform.anchorMax = new Vector2(0.5f, 0f);
-            back.RectTransform.pivot = new Vector2(0.5f, 0f);
-            back.RectTransform.anchoredPosition = new Vector2(0, 150);
-            back.RectTransform.sizeDelta = new Vector2(560, 100);
+            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            {
+                App.I.Audio.PlayButton();
+                App.I.Back();
+            });
         }
 
         UiButton Option(Transform parent, System.Action onClick)
@@ -109,7 +96,7 @@ namespace Tilevault.Game.Screens
             reset.Text = Strings.Get(Strings.Key.ResetProgress);
 
             Theme theme = app.Theme;
-            Color dim = new Color(theme.ButtonFill.r, theme.ButtonFill.g, theme.ButtonFill.b, 0.35f);
+            Color dim = UIFactory.Dimmed(theme.ButtonFill);
 
             sound.Tint(app.Audio.Enabled ? theme.ButtonFill : dim,
                 app.Audio.Enabled ? theme.ButtonText : theme.HeadingText);

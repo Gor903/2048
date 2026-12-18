@@ -5,10 +5,7 @@ using Tilevault.Game.Localisation;
 
 namespace Tilevault.Tests
 {
-    /// <summary>
-    /// Guards the localisation table. A missing entry is invisible until it
-    /// reaches a screenshot, so it gets caught here instead.
-    /// </summary>
+    // A missing entry is invisible until it reaches a screenshot.
     public class StringsTests
     {
         static IEnumerable<string> AllKeys()
@@ -75,8 +72,7 @@ namespace Tilevault.Tests
         [Test]
         public void PlaceholderCountsMatchAcrossLanguages()
         {
-            // A translation with the wrong number of placeholders throws at
-            // string.Format time, which would be a crash in front of a player.
+            // A wrong placeholder count throws at string.Format time, in front of a player.
             IReadOnlyDictionary<string, string> english = Strings.TableFor(Strings.Lang_English);
 
             foreach (string language in Strings.AvailableLanguages)

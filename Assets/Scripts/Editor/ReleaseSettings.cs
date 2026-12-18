@@ -1,10 +1,9 @@
+using System;
+using System.IO;
+
 namespace Tilevault.Editor
 {
-    /// <summary>
-    /// The single source of truth for everything the release build depends on.
-    /// These are the values Apply writes and Verify checks, so the two can never
-    /// drift apart.
-    /// </summary>
+    // Apply writes and Verify checks these same values, so the two can never drift apart.
     public static class ReleaseSettings
     {
         // Irreversible once published — see docs/DECISIONS.md.
@@ -12,51 +11,40 @@ namespace Tilevault.Editor
         public const string ProductName = "Tilevault";
         public const string CompanyName = "Gor903";
 
-        /// <summary>Shown to users. The version code is the one the store orders by.</summary>
         public const string VersionName = "1.0.0";
 
-        /// <summary>
-        /// Android 8.0. Not a preference: Unity 6000.6's AndroidSdkVersions enum
-        /// starts at 26, so a lower value is silently clamped rather than
-        /// rejected. Adaptive icons are native from here, which is what this
-        /// project ships.
-        /// </summary>
+        // Unity 6000.6's AndroidSdkVersions starts at 26, so a lower value would be silently clamped.
         public const int MinSdk = 26;
         public const int TargetSdk = 36;     // Play rejects new submissions below this since 31 August 2026
 
         public const string ScenePath = "Assets/Scenes/Main.unity";
 
-        /// <summary>
-        /// Lives in Assets/Plugins/Android. Its absence is a build-blocking
-        /// problem, not a warning: deleting it silently changes the permission
-        /// set the store shows users.
-        /// </summary>
+        // Its absence blocks the build: deleting it silently changes the permissions the store shows.
         public const string ManifestPath = "Assets/Plugins/Android/AndroidManifest.xml";
 
-        /// <summary>
-        /// The activity the manifest must declare. Paired with the GameActivity
-        /// application entry; switching that player setting changes this too.
-        /// </summary>
+        // Paired with the GameActivity application entry; switching that setting changes this too.
         public const string ActivityClass = "com.unity3d.player.UnityPlayerGameActivity";
 
         public const string IconPath = "Assets/Art/Generated/icon_1024.png";
         public const string AdaptiveForegroundPath = "Assets/Art/Generated/icon_fg.png";
         public const string AdaptiveBackgroundPath = "Assets/Art/Generated/icon_bg.png";
 
-        public const string OutputDirectory = "Build";
+        // CI uploads from the in-repo Build/ (see unity/_shared/CI.md); local builds are artifacts and live outside the repo.
+        public static string OutputDirectory =>
+            Environment.GetEnvironmentVariable("CI") == "true" ? "Build" : Path.Combine(ArtifactsDirectory, "builds");
+
         public const string BundleName = "tilevault.aab";
 
-        /// <summary>
-        /// False while the shipping build contains no ad SDK. The game opens no
-        /// socket, so declaring INTERNET would contradict the privacy policy and
-        /// the data-safety form, and users would see a permission the game never
-        /// uses.
-        ///
-        /// Adding the AdMob SDK flips three things together, and they must move
-        /// together or the build is dishonest: this constant, the
-        /// <c>tools:node="remove"</c> entry in the custom manifest, and the
-        /// data-safety answers in the submission pack.
-        /// </summary>
+        // The one place tooling learns where game-artifacts/2048 is; TILEVAULT_ARTIFACTS overrides it.
+        public static string ArtifactsDirectory =>
+            Environment.GetEnvironmentVariable("TILEVAULT_ARTIFACTS") is string overridden && overridden.Length > 0
+                ? overridden
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "Desktop", "games", "game-artifacts", "2048");
+
+        public static string StoreArtDirectory => Path.Combine(ArtifactsDirectory, "docs", "publishing", "art");
+
+        // No ad SDK, no socket; flipping this also needs the manifest's INTERNET removal and the data-safety answers changed.
         public const bool RequiresInternet = false;
     }
 }

@@ -12,11 +12,7 @@ using UnityEngine.UI;
 
 namespace Tilevault.Tests.PlayMode
 {
-    /// <summary>
-    /// Brings the real composition root up, drives it, and checks the things
-    /// only a running player can show: that the interface is actually built,
-    /// that input reaches the rules, and that a game survives being killed.
-    /// </summary>
+    // Checks what only a running player shows: the UI is built, input reaches the rules, a game survives a kill.
     public class AppPlayModeTests
     {
         App app;
@@ -71,8 +67,6 @@ namespace Tilevault.Tests.PlayMode
             return n;
         }
 
-        // ---- the interface actually exists ------------------------------------
-
         [UnityTest]
         public IEnumerator App_BuildsItsCanvasAndLandsOnHome()
         {
@@ -97,8 +91,6 @@ namespace Tilevault.Tests.PlayMode
             foreach (Text label in labels)
                 Assert.IsNotNull(label.font, $"Label '{label.name}' has no font, so it would render blank.");
         }
-
-        // ---- input reaches the rules ------------------------------------------
 
         [UnityTest]
         public IEnumerator StartingAGame_DealsTheOpeningPosition()
@@ -150,11 +142,7 @@ namespace Tilevault.Tests.PlayMode
                 "The view and the rules disagree about how many tiles exist.");
         }
 
-        /// <summary>
-        /// The opening position proves nothing: a moved view leaves `tiles` for the
-        /// duration of the slide, so anything that fails to put it back survives the
-        /// check above and shows up only once the board has been played.
-        /// </summary>
+        // A moved view leaves `tiles` during the slide, so a pooling leak only shows once the board is played.
         [UnityTest]
         public IEnumerator BoardView_LeavesNothingBehindOnceThePositionIsPlayed()
         {
@@ -176,8 +164,6 @@ namespace Tilevault.Tests.PlayMode
                     "A view that slid must be pooled, not abandoned where it landed.");
             }
         }
-
-        // ---- the restart gate --------------------------------------------------
 
         [UnityTest]
         public IEnumerator AGameInProgress_SurvivesTheProcessBeingKilled()
@@ -244,8 +230,6 @@ namespace Tilevault.Tests.PlayMode
             Assert.AreEqual(0, app.Save.BestScore(5, GameMode.Classic), "Sizes must not share a slot.");
         }
 
-        // ---- themes ------------------------------------------------------------
-
         [UnityTest]
         public IEnumerator ChangingTheme_RepaintsAndPersists()
         {
@@ -276,8 +260,6 @@ namespace Tilevault.Tests.PlayMode
             Assert.IsFalse(app.Themes.Select(Theme.Sunset), "A locked theme must refuse selection.");
             Assert.AreEqual("classic", app.Theme.Id);
         }
-
-        // ---- daily --------------------------------------------------------------
 
         [UnityTest]
         public IEnumerator DailyChallenge_IsTheSameBoardTwiceRunning()

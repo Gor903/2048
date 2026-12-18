@@ -8,7 +8,6 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.Screens
 {
-    /// <summary>Picks the rule set and the board size that Play will start.</summary>
     public sealed class ModeScreen : UiScreen
     {
         Text heading;
@@ -18,21 +17,19 @@ namespace Tilevault.Game.Screens
         readonly List<(UiButton button, int size)> sizeButtons = new List<(UiButton, int)>();
         UiButton back;
 
-
         protected override void BuildContent()
         {
             Theme theme = App.I.Theme;
 
-            heading = Heading(Strings.Get(Strings.Key.Mode), -60, 64);
-            modeHeading = Heading(Strings.Get(Strings.Key.Mode), -230, 36);
-            sizeHeading = Heading(Strings.Get(Strings.Key.BoardSize), -480, 36);
+            heading = Heading(Strings.Get(Strings.Key.Mode), 60, 64);
+            modeHeading = Heading(Strings.Get(Strings.Key.Mode), 230, 36);
+            sizeHeading = Heading(Strings.Get(Strings.Key.BoardSize), 480, 36);
 
             HorizontalLayoutGroup modeRow = Row(-300, 150);
-            foreach (GameMode m in new[] { GameMode.Classic, GameMode.Stones })
+            foreach (GameMode m in (GameMode[])System.Enum.GetValues(typeof(GameMode)))
             {
                 GameMode captured = m;
-                string key = m == GameMode.Classic ? Strings.Key.ModeClassic : Strings.Key.ModeStones;
-                UiButton button = UIFactory.Button(modeRow.transform, Strings.Get(key),
+                UiButton button = UIFactory.Button(modeRow.transform, Strings.ModeName(m),
                     theme.ButtonFill, theme.ButtonText, () => SelectMode(captured), 36, 14);
                 UIFactory.SizedAs(button.GameObject, 120);
                 modeButtons.Add((button, captured));
@@ -48,31 +45,15 @@ namespace Tilevault.Game.Screens
                 sizeButtons.Add((button, captured));
             }
 
-            back = UIFactory.Button(Root, Strings.Get(Strings.Key.BackToHome),
-                theme.ButtonFill, theme.ButtonText, () =>
-                {
-                    App.I.Audio.PlayButton();
-                    App.I.Back();
-                }, 36, 14);
-            var backRect = back.RectTransform;
-            backRect.anchorMin = new Vector2(0.5f, 0f);
-            backRect.anchorMax = new Vector2(0.5f, 0f);
-            backRect.pivot = new Vector2(0.5f, 0f);
-            backRect.anchoredPosition = new Vector2(0, 150);
-            backRect.sizeDelta = new Vector2(560, 100);
+            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            {
+                App.I.Audio.PlayButton();
+                App.I.Back();
+            });
         }
 
-        Text Heading(string text, float y, int fontSize)
-        {
-            Text label = UIFactory.Label(Root, text, fontSize, App.I.Theme.HeadingText,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Heading");
-            label.rectTransform.anchorMin = new Vector2(0, 1);
-            label.rectTransform.anchorMax = new Vector2(1, 1);
-            label.rectTransform.pivot = new Vector2(0.5f, 1f);
-            label.rectTransform.anchoredPosition = new Vector2(0, y);
-            label.rectTransform.sizeDelta = new Vector2(0, fontSize + 16);
-            return label;
-        }
+        Text Heading(string text, float top, int fontSize) =>
+            UIFactory.TopLabel(Root, text, fontSize, App.I.Theme.HeadingText, top, fontSize + 16);
 
         HorizontalLayoutGroup Row(float y, float height)
         {
@@ -104,14 +85,13 @@ namespace Tilevault.Game.Screens
 
         protected override void OnShow() => Refresh();
 
-        /// <summary>The chosen option is filled, the others outlined.</summary>
         void Refresh()
         {
             Theme theme = App.I.Theme;
             var selectedMode = (GameMode)App.I.Save.Data.preferredMode;
             int selectedSize = App.I.Save.Data.preferredSize;
 
-            Color idle = new Color(theme.ButtonFill.r, theme.ButtonFill.g, theme.ButtonFill.b, 0.3f);
+            Color idle = UIFactory.Dimmed(theme.ButtonFill);
 
             foreach ((UiButton button, GameMode m) in modeButtons)
                 button.Tint(m == selectedMode ? theme.ButtonFill : idle,

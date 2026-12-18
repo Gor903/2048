@@ -2,11 +2,7 @@ using UnityEngine;
 
 namespace Tilevault.Game.UI
 {
-    /// <summary>
-    /// Keeps its rect inside the device's safe area, so nothing interactive ends
-    /// up under a camera cutout or the gesture bar. Re-applies when the area
-    /// changes, which it does on rotation and on some foldables mid-session.
-    /// </summary>
+    // Re-applies on change, which happens on rotation and on some foldables mid-session.
     [RequireComponent(typeof(RectTransform))]
     public sealed class SafeAreaFitter : MonoBehaviour
     {

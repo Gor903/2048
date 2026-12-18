@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Tilevault.Game.Services
 {
-    /// <summary>A colour palette. Tile colours are indexed by the exponent of the value.</summary>
     public sealed class Theme
     {
         public string Id;
@@ -22,12 +21,11 @@ namespace Tilevault.Game.Services
         public Color ButtonText;
         public Color HeadingText;
 
-        /// <summary>Index 0 is the 2-tile, index 1 the 4-tile, and so on.</summary>
+        // Indexed by exponent - 1: the 2-tile first; tiles past the end share the last colour.
         public Color[] TileFills;
         public Color TileTextDark;
         public Color TileTextLight;
 
-        /// <summary>Tiles past the end of the ramp all share the final colour.</summary>
         public Color TileFillFor(int value)
         {
             int index = Mathf.RoundToInt(Mathf.Log(value, 2f)) - 1;
@@ -36,8 +34,8 @@ namespace Tilevault.Game.Services
             return TileFills[index];
         }
 
-        /// <summary>The 2 and 4 tiles are pale, so they take dark text; the rest light.</summary>
-        public Color TileTextFor(int value) => value <= 4 ? TileTextDark : TileTextLight;
+        // The opening tiles are pale in every palette, so they take dark text.
+        public Color TileTextFor(int value) => value <= Core.GameConfig.RareSpawnValue ? TileTextDark : TileTextLight;
 
         static Color Hex(string hex)
         {

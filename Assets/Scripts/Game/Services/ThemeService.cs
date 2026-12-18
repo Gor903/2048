@@ -2,7 +2,6 @@ using System;
 
 namespace Tilevault.Game.Services
 {
-    /// <summary>Holds the active palette and tells the views when it changes.</summary>
     public sealed class ThemeService
     {
         readonly SaveService save;
@@ -18,10 +17,7 @@ namespace Tilevault.Game.Services
 
         public bool IsUnlocked(Theme theme) => theme.UnlockedByDefault || save.IsThemeUnlocked(theme.Id);
 
-        public void Unlock(Theme theme)
-        {
-            save.UnlockTheme(theme.Id);
-        }
+        public void Unlock(Theme theme) => save.UnlockTheme(theme.Id);
 
         public bool Select(Theme theme)
         {

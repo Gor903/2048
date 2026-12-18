@@ -5,11 +5,7 @@ using UnityEngine;
 
 namespace Tilevault.Game.Services
 {
-    /// <summary>
-    /// Reads and writes the single save file. Writes go to a temporary file that
-    /// is then moved into place, so a kill mid-write leaves the previous save
-    /// intact rather than a half-written one.
-    /// </summary>
+    // Writes go to a temp file that is then moved into place, so a kill mid-write keeps the previous save.
     public class SaveService
     {
         const string FileName = "tilevault.save.json";
@@ -27,23 +23,16 @@ namespace Tilevault.Game.Services
         {
             try
             {
-                if (File.Exists(path))
-                {
-                    string json = File.ReadAllText(path);
-                    Data = JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
-                }
-                else
-                {
-                    Data = new SaveData();
-                }
+                Data = File.Exists(path) ? JsonUtility.FromJson<SaveData>(File.ReadAllText(path)) : null;
             }
             catch (Exception e)
             {
-                // A corrupt save must not brick the game — start clean and say so.
+                // A corrupt save must not brick the game.
                 Debug.LogWarning($"[Save] Unreadable save, starting fresh: {e.Message}");
-                Data = new SaveData();
+                Data = null;
             }
 
+            Data ??= new SaveData();
             Normalise();
         }
 
@@ -52,21 +41,25 @@ namespace Tilevault.Game.Services
             if (Data.bestScores == null || Data.bestScores.Length != SaveData.BestScoreSlots)
                 Data.bestScores = new int[SaveData.BestScoreSlots];
             if (Data.unlockedThemes == null || Data.unlockedThemes.Length == 0)
-                Data.unlockedThemes = new[] { "classic", "dark" };
+                Data.unlockedThemes = (string[])SaveData.DefaultUnlockedThemes.Clone();
             if (string.IsNullOrEmpty(Data.themeId))
-                Data.themeId = "classic";
+                Data.themeId = SaveData.DefaultThemeId;
             if (!GameConfig.IsValidSize(Data.savedSize))
                 Data.savedSize = GameConfig.DefaultSize;
+            if (!GameConfig.IsValidSize(Data.preferredSize))
+                Data.preferredSize = GameConfig.DefaultSize;
+            if (!IsValidMode(Data.preferredMode))
+                Data.preferredMode = (int)GameMode.Classic;
         }
+
+        static bool IsValidMode(int mode) => mode >= 0 && mode < GameConfig.ModeCount;
 
         public void Save()
         {
             try
             {
-                string json = JsonUtility.ToJson(Data);
                 string temp = path + ".tmp";
-                File.WriteAllText(temp, json);
-
+                File.WriteAllText(temp, JsonUtility.ToJson(Data));
                 if (File.Exists(path)) File.Delete(path);
                 File.Move(temp, path);
             }
@@ -76,15 +69,11 @@ namespace Tilevault.Game.Services
             }
         }
 
-        // ---- scores -----------------------------------------------------------
+        public int BestScore(int size, GameMode mode) => Data.bestScores[SaveData.SlotFor(size, mode)];
 
-        public int BestScore(int size, GameMode mode) =>
-            Data.bestScores[SaveData.SlotFor(size, (int)mode)];
-
-        /// <summary>Returns true when this run beat the stored best.</summary>
         public bool SubmitScore(int size, GameMode mode, int score)
         {
-            int slot = SaveData.SlotFor(size, (int)mode);
+            int slot = SaveData.SlotFor(size, mode);
             if (score <= Data.bestScores[slot]) return false;
 
             Data.bestScores[slot] = score;
@@ -92,25 +81,22 @@ namespace Tilevault.Game.Services
             return true;
         }
 
-        // ---- game in progress -------------------------------------------------
-
         public void StoreGame(GameState game)
         {
-            Cell[] cells = game.Board.ToArray();
-            var values = new int[cells.Length];
-            var timers = new int[cells.Length];
-            for (int i = 0; i < cells.Length; i++)
+            Snapshot s = game.Capture();
+            var values = new int[s.Cells.Length];
+            var timers = new int[s.Cells.Length];
+            for (int i = 0; i < s.Cells.Length; i++)
             {
-                values[i] = cells[i].Value;
-                timers[i] = cells[i].StoneMovesLeft;
+                values[i] = s.Cells[i].Value;
+                timers[i] = s.Cells[i].StoneMovesLeft;
             }
 
-            Snapshot s = game.Capture();
             Data.hasSavedGame = true;
             Data.savedSize = game.Size;
             Data.savedMode = (int)game.Mode;
-            Data.savedScore = game.Score;
-            Data.savedMoves = game.MovesMade;
+            Data.savedScore = s.Score;
+            Data.savedMoves = s.MovesMade;
             Data.savedHasWon = game.HasWon;
             Data.savedRngState = unchecked((long)s.RngState);
             Data.savedCellValues = values;
@@ -124,13 +110,29 @@ namespace Tilevault.Game.Services
             game = null;
             if (!Data.hasSavedGame) return false;
 
-            int size = Data.savedSize;
-            int expected = size * size;
-            if (Data.savedCellValues == null || Data.savedCellValues.Length != expected)
+            try
             {
+                game = new GameState();
+                game.Restore(ReadSnapshot(), Data.savedSize, (GameMode)Data.savedMode, Data.savedHasWon);
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                // A save from an older or damaged file is dropped rather than crashing the resume.
+                Debug.LogWarning($"[Save] Saved game unreadable, discarding it: {e.Message}");
+                game = null;
                 ClearGame();
                 return false;
             }
+        }
+
+        Snapshot ReadSnapshot()
+        {
+            int expected = Data.savedSize * Data.savedSize;
+            if (Data.savedCellValues == null || Data.savedCellValues.Length != expected ||
+                Data.savedStoneTimers == null || Data.savedStoneTimers.Length != expected ||
+                !IsValidMode(Data.savedMode))
+                throw new ArgumentException("saved board does not match its size or mode");
 
             var cells = new Cell[expected];
             for (int i = 0; i < expected; i++)
@@ -141,15 +143,18 @@ namespace Tilevault.Game.Services
                     : Cell.Tile(v);
             }
 
-            int[] charges = Data.savedCharges != null && Data.savedCharges.Length == 3
+            int[] charges = Data.savedCharges != null && Data.savedCharges.Length == GameConfig.PowerUpCount
                 ? Data.savedCharges
-                : new[] { GameConfig.PowerUpChargesPerGame, GameConfig.PowerUpChargesPerGame, GameConfig.PowerUpChargesPerGame };
+                : FullCharges();
 
-            var snapshot = new Snapshot(cells, Data.savedScore, unchecked((ulong)Data.savedRngState), charges);
+            return new Snapshot(cells, Data.savedScore, unchecked((ulong)Data.savedRngState), charges, Data.savedMoves);
+        }
 
-            game = new GameState(size, (GameMode)Data.savedMode, 1);
-            game.Restore(snapshot, size, (GameMode)Data.savedMode, Data.savedMoves, Data.savedHasWon);
-            return true;
+        static int[] FullCharges()
+        {
+            var charges = new int[GameConfig.PowerUpCount];
+            for (int i = 0; i < charges.Length; i++) charges[i] = GameConfig.PowerUpChargesPerGame;
+            return charges;
         }
 
         public void ClearGame()
@@ -159,8 +164,6 @@ namespace Tilevault.Game.Services
             Data.savedStoneTimers = Array.Empty<int>();
             Save();
         }
-
-        // ---- daily ------------------------------------------------------------
 
         public void RecordDaily(int dayNumber, int score)
         {
@@ -174,12 +177,10 @@ namespace Tilevault.Game.Services
                 Data.dailyBestScore = score;
             }
 
-            // A streak survives only when yesterday was also completed.
             if (Data.dailyLastCompletedDay != dayNumber)
             {
-                Data.dailyStreak = IsPreviousDay(Data.dailyLastCompletedDay, dayNumber)
-                    ? Data.dailyStreak + 1
-                    : 1;
+                // A streak survives only when yesterday was also completed.
+                Data.dailyStreak = IsPreviousDay(Data.dailyLastCompletedDay, dayNumber) ? Data.dailyStreak + 1 : 1;
                 Data.dailyLastCompletedDay = dayNumber;
             }
 
@@ -191,33 +192,25 @@ namespace Tilevault.Game.Services
             if (previous == 0) return false;
             try
             {
-                DateTime p = FromDayNumber(previous);
-                DateTime c = FromDayNumber(current);
-                return (c - p).Days == 1;
+                return (DailySeed.FromDayNumber(current) - DailySeed.FromDayNumber(previous)).Days == 1;
             }
-            catch
+            catch (ArgumentOutOfRangeException)
             {
                 return false;
             }
         }
-
-        static DateTime FromDayNumber(int n) => new DateTime(n / 10000, n / 100 % 100, n % 100);
-
-        public bool DailyPlayedToday(int dayNumber) => Data.dailyLastPlayedDay == dayNumber;
-
-        // ---- themes -----------------------------------------------------------
 
         public bool IsThemeUnlocked(string id) => Array.IndexOf(Data.unlockedThemes, id) >= 0;
 
         public void UnlockTheme(string id)
         {
             if (IsThemeUnlocked(id)) return;
-            Array.Resize(ref Data.unlockedThemes, Data.unlockedThemes.Length + 1);
-            Data.unlockedThemes[Data.unlockedThemes.Length - 1] = id;
+            string[] themes = Data.unlockedThemes;
+            Array.Resize(ref themes, themes.Length + 1);
+            themes[themes.Length - 1] = id;
+            Data.unlockedThemes = themes;
             Save();
         }
-
-        // ---- reset ------------------------------------------------------------
 
         public void ResetAll()
         {

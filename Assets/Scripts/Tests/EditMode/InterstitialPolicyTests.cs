@@ -3,11 +3,7 @@ using Tilevault.Core;
 
 namespace Tilevault.Tests
 {
-    /// <summary>
-    /// The ad frequency rules from the design, as tests. These are the rules a
-    /// later change is most likely to break silently, and the ones a player
-    /// notices first when they go wrong.
-    /// </summary>
+    // The ad pacing a later change is most likely to break silently, and players notice first.
     public class InterstitialPolicyTests
     {
         static InterstitialPolicy AfterGames(int count)
