@@ -9,6 +9,18 @@ namespace Tilevault.Game.UI
         RectTransform rt;
         Rect applied;
         ScreenOrientation appliedOrientation;
+        float bottomInset;
+
+        // Pixels kept clear above the safe area's bottom edge, for the banner ad.
+        public float BottomInsetPixels
+        {
+            get => bottomInset;
+            set
+            {
+                bottomInset = value;
+                if (rt != null) Apply();
+            }
+        }
 
         void Awake()
         {
@@ -27,6 +39,7 @@ namespace Tilevault.Game.UI
             Rect area = Screen.safeArea;
             applied = area;
             appliedOrientation = Screen.orientation;
+            area.yMin = Mathf.Min(area.yMin + bottomInset, area.yMax);
 
             if (Screen.width <= 0 || Screen.height <= 0) return;
 

@@ -44,7 +44,7 @@ namespace Tilevault.Editor
 
         public static string StoreArtDirectory => Path.Combine(ArtifactsDirectory, "docs", "publishing", "art");
 
-        // No ad SDK, no socket; flipping this also needs the manifest's INTERNET removal and the data-safety answers changed.
-        public const bool RequiresInternet = false;
+        // AdMob needs the network; this moves with the manifest, the ads and advertising-ID declarations, Data safety and the privacy policy.
+        public const bool RequiresInternet = true;
     }
 }

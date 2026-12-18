@@ -68,12 +68,16 @@ jobs:
           TILEVAULT_KEYSTORE_PASS: ${{ secrets.TILEVAULT_KEYSTORE_PASS }}
           TILEVAULT_KEY_ALIAS: ${{ secrets.TILEVAULT_KEY_ALIAS }}
           TILEVAULT_KEY_PASS: ${{ secrets.TILEVAULT_KEY_PASS }}
+          TILEVAULT_ADMOB_APP_ID: ${{ secrets.TILEVAULT_ADMOB_APP_ID }}
+          TILEVAULT_ADMOB_BANNER_ID: ${{ secrets.TILEVAULT_ADMOB_BANNER_ID }}
+          TILEVAULT_ADMOB_REWARDED_ID: ${{ secrets.TILEVAULT_ADMOB_REWARDED_ID }}
         run: |
           docker run --rm --shm-size=2g -v "$PWD:/project" -w /project \
             -v "$RUNNER_TEMP/signing:/signing:ro" \
             -e CI -e UNITY_LICENSE -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
             -e TILEVAULT_KEYSTORE=/signing/upload.keystore \
             -e TILEVAULT_KEYSTORE_PASS -e TILEVAULT_KEY_ALIAS -e TILEVAULT_KEY_PASS \
+            -e TILEVAULT_ADMOB_APP_ID -e TILEVAULT_ADMOB_BANNER_ID -e TILEVAULT_ADMOB_REWARDED_ID \
             "$UNITY_IMAGE" tools/ci_unity.sh release
 
       - name: Drop the upload key

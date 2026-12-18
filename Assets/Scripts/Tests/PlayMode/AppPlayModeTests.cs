@@ -6,6 +6,7 @@ using Tilevault.Game;
 using Tilevault.Game.Presentation;
 using Tilevault.Game.Screens;
 using Tilevault.Game.Services;
+using Tilevault.Game.UI;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -90,6 +91,22 @@ namespace Tilevault.Tests.PlayMode
 
             foreach (Text label in labels)
                 Assert.IsNotNull(label.font, $"Label '{label.name}' has no font, so it would render blank.");
+        }
+
+        [UnityTest]
+        public IEnumerator BannerInset_LiftsTheUiAboveTheBanner()
+        {
+            const float BannerShare = 0.1f;
+            var fitter = app.SafeRoot.GetComponent<SafeAreaFitter>();
+            float before = app.SafeRoot.anchorMin.y;
+
+            fitter.BottomInsetPixels = UnityEngine.Screen.height * BannerShare;
+            yield return null;
+            Assert.AreEqual(before + BannerShare, app.SafeRoot.anchorMin.y, 0.001f);
+
+            fitter.BottomInsetPixels = 0;
+            yield return null;
+            Assert.AreEqual(before, app.SafeRoot.anchorMin.y, 0.001f);
         }
 
         [UnityTest]

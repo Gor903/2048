@@ -97,3 +97,9 @@ fastlane/README.md
 # Signing material never enters the repository
 keystore.properties
 *-signing.env
+
+# Written at build time from TILEVAULT_ADMOB_* env vars; ad network IDs stay out of the repo
+/Assets/Resources/AdUnitIds.json*
+/Assets/Resources.meta
+/Assets/GoogleMobileAds/
+/Assets/GoogleMobileAds.meta
