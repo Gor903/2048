@@ -7,12 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace Tilevault.Editor
 {
-    /// <summary>
-    /// Generates the one scene the game ships. The scene holds a single object;
-    /// the camera, canvas, event system and every screen are built by
-    /// <see cref="App"/> at runtime, which keeps the interface reviewable as code
-    /// instead of as a YAML blob nobody can diff.
-    /// </summary>
+    // The scene holds one object; App builds the rest at runtime, so nothing lives in undiffable YAML.
     public static class SceneBuilder
     {
         public const string ScenePath = "Assets/Scenes/Main.unity";
@@ -33,7 +28,6 @@ namespace Tilevault.Editor
             Debug.Log($"[Tilevault] Wrote {ScenePath}");
         }
 
-        /// <summary>Command-line entry point: <c>-executeMethod Tilevault.Editor.SceneBuilder.CI</c>.</summary>
         public static void CI()
         {
             RebuildMainScene();

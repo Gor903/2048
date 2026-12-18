@@ -4,23 +4,13 @@ using UnityEngine;
 
 namespace Tilevault.Game.Services
 {
-    /// <summary>
-    /// The shipping-safe default: no SDK, no network, no ads. Rewarded calls
-    /// fail politely rather than granting the reward, so the no-ads path is the
-    /// same code path players with no connection take.
-    ///
-    /// It still runs the real <see cref="InterstitialPolicy"/>, so the frequency
-    /// rules are exercised in every play session whether or not an SDK is present.
-    /// </summary>
+    // No SDK, no network: rewarded calls fail like a no-fill, and the real pacing policy still runs.
     public sealed class NullAdService : IAdService
     {
         readonly InterstitialPolicy policy = new InterstitialPolicy();
 
         public bool Initialised { get; private set; }
         public bool ConsentResolved => true;
-
-        /// <summary>Set by the editor screenshot pass so banners never appear in store art.</summary>
-        public static bool Silent;
 
         public void Init(Action onReady)
         {
@@ -35,8 +25,7 @@ namespace Tilevault.Game.Services
         {
             if (!policy.ShouldShow(Time.realtimeSinceStartupAsDouble)) return false;
 
-            // A real implementation would show here; the policy is still advanced
-            // so the pacing matches what players would see with ads enabled.
+            // Advanced anyway so pacing matches what players would see with an SDK.
             policy.NoteShown(Time.realtimeSinceStartupAsDouble);
             return false;
         }
@@ -46,7 +35,10 @@ namespace Tilevault.Game.Services
             onReward?.Invoke(false);
         }
 
-        public void ShowPrivacyOptions() { }
+        // Without an ad SDK there is no consent form, so the privacy entry shows the policy itself.
+        public void ShowPrivacyOptions() => Application.OpenURL(PrivacyPolicyUrl);
+
+        const string PrivacyPolicyUrl = "https://tilevault-privacy.gor-beglaryan-rw.workers.dev/";
 
         public void NoteGameFinished() => policy.NoteGameFinished();
     }

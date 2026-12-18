@@ -2,12 +2,9 @@ using System;
 
 namespace Tilevault.Core
 {
-    /// <summary>
-    /// One grid cell: empty, a numbered tile, or a stone with a countdown.
-    /// </summary>
     public readonly struct Cell : IEquatable<Cell>
     {
-        /// <summary>Sentinel stored in <see cref="Value"/> for a stone.</summary>
+        // Value 0 is empty and positives are tiles, so a negative sentinel keeps the cell one int wide on disk.
         public const int StoneValue = -1;
 
         public readonly int Value;
@@ -39,7 +36,6 @@ namespace Tilevault.Core
         public bool IsStone => Value == StoneValue;
         public bool IsTile => Value > 0;
 
-        /// <summary>A stone one move closer to crumbling. Empty once the counter runs out.</summary>
         public Cell Aged()
         {
             if (!IsStone)

@@ -10,32 +10,27 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.Screens
 {
-    /// <summary>
-    /// The board, its HUD and the three overlays that can sit on top of it.
-    /// Owns the <see cref="GameState"/>; everything here reads that state or
-    /// calls into it, and never reimplements a rule.
-    /// </summary>
+    // Owns the GameState; everything here reads it or calls into it and never reimplements a rule.
     public sealed class GameScreen : UiScreen
     {
         GameState game;
         BoardView board;
         SwipeInput input;
 
-        // Header
+        // Delete has no sound of its own; it borrows the lowest merge tone.
+        const int DeleteSoundValue = 4;
+
         Image scoreBox;
         Image bestBox;
         Text scoreCaption, scoreValue;
         Text bestCaption, bestValue;
         Text modeLabel;
 
-        // Controls
         UiButton undo, delete, shuffle, pause;
 
-        // Overlays
         GameObject pauseOverlay, overOverlay, winOverlay;
         Text overTitle, overScore, overBest;
         Text winTitle;
-        UiButton overContinue;
 
         Text hint;
 
@@ -43,11 +38,9 @@ namespace Tilevault.Game.Screens
         bool isDaily;
         int dailyDay;
         bool scoreSubmitted;
+        bool newBest;
 
         public GameState Game => game;
-
-
-        // ---- construction -----------------------------------------------------
 
         protected override void BuildContent()
         {
@@ -157,8 +150,6 @@ namespace Tilevault.Game.Screens
             hint.gameObject.SetActive(false);
         }
 
-        // ---- overlays ---------------------------------------------------------
-
         RectTransform OverlayShade(string name, out Image panel, float panelHeight)
         {
             RectTransform shade = UIFactory.Rect(name, Root);
@@ -179,30 +170,27 @@ namespace Tilevault.Game.Screens
             return shade;
         }
 
+        static Transform ButtonColumn(Transform panel, float height)
+        {
+            VerticalLayoutGroup column = UIFactory.Column(panel, 18, new RectOffset(48, 48, 0, 0), "Buttons");
+            var rect = (RectTransform)column.transform;
+            rect.anchorMin = new Vector2(0, 0);
+            rect.anchorMax = new Vector2(1, 0);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0, 40);
+            rect.sizeDelta = new Vector2(0, height);
+            return column.transform;
+        }
+
         GameObject BuildPauseOverlay(Theme theme)
         {
             RectTransform shade = OverlayShade("PauseOverlay", out Image panel, 540);
+            UIFactory.TopLabel(panel.transform, Strings.Get(Strings.Key.Paused), 56, theme.HeadingText, 36, 80, "Title");
 
-            Text title = UIFactory.Label(panel.transform, Strings.Get(Strings.Key.Paused), 56,
-                theme.HeadingText, TextAnchor.MiddleCenter, FontStyle.Bold, "Title");
-            title.rectTransform.anchorMin = new Vector2(0, 1);
-            title.rectTransform.anchorMax = new Vector2(1, 1);
-            title.rectTransform.pivot = new Vector2(0.5f, 1f);
-            title.rectTransform.anchoredPosition = new Vector2(0, -36);
-            title.rectTransform.sizeDelta = new Vector2(0, 80);
-
-            VerticalLayoutGroup column = UIFactory.Column(panel.transform, 18,
-                new RectOffset(48, 48, 0, 0), "Buttons");
-            var columnRect = (RectTransform)column.transform;
-            columnRect.anchorMin = new Vector2(0, 0);
-            columnRect.anchorMax = new Vector2(1, 0);
-            columnRect.pivot = new Vector2(0.5f, 0f);
-            columnRect.anchoredPosition = new Vector2(0, 40);
-            columnRect.sizeDelta = new Vector2(0, 370);
-
-            PanelButton(column.transform, Strings.Key.Resume, () => SetPaused(false));
-            PanelButton(column.transform, Strings.Key.Restart, RestartSame);
-            PanelButton(column.transform, Strings.Key.Home, GoHome);
+            Transform buttons = ButtonColumn(panel.transform, 370);
+            PanelButton(buttons, Strings.Key.Resume, () => SetPaused(false));
+            PanelButton(buttons, Strings.Key.Restart, RestartSame);
+            PanelButton(buttons, Strings.Key.Home, GoHome);
 
             return shade.gameObject;
         }
@@ -210,43 +198,14 @@ namespace Tilevault.Game.Screens
         GameObject BuildGameOverOverlay(Theme theme)
         {
             RectTransform shade = OverlayShade("GameOverOverlay", out Image panel, 640);
+            overTitle = UIFactory.TopLabel(panel.transform, Strings.Get(Strings.Key.GameOver), 56, theme.HeadingText, 32, 76, "Title");
+            overScore = UIFactory.TopLabel(panel.transform, "", 40, theme.HeadingText, 116, 56, "Score");
+            overBest = UIFactory.TopLabel(panel.transform, "", 30, theme.Accent, 174, 44, "Best");
 
-            overTitle = UIFactory.Label(panel.transform, Strings.Get(Strings.Key.GameOver), 56,
-                theme.HeadingText, TextAnchor.MiddleCenter, FontStyle.Bold, "Title");
-            overTitle.rectTransform.anchorMin = new Vector2(0, 1);
-            overTitle.rectTransform.anchorMax = new Vector2(1, 1);
-            overTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
-            overTitle.rectTransform.anchoredPosition = new Vector2(0, -32);
-            overTitle.rectTransform.sizeDelta = new Vector2(0, 76);
-
-            overScore = UIFactory.Label(panel.transform, "", 40, theme.HeadingText,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Score");
-            overScore.rectTransform.anchorMin = new Vector2(0, 1);
-            overScore.rectTransform.anchorMax = new Vector2(1, 1);
-            overScore.rectTransform.pivot = new Vector2(0.5f, 1f);
-            overScore.rectTransform.anchoredPosition = new Vector2(0, -116);
-            overScore.rectTransform.sizeDelta = new Vector2(0, 56);
-
-            overBest = UIFactory.Label(panel.transform, "", 30, theme.Accent,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Best");
-            overBest.rectTransform.anchorMin = new Vector2(0, 1);
-            overBest.rectTransform.anchorMax = new Vector2(1, 1);
-            overBest.rectTransform.pivot = new Vector2(0.5f, 1f);
-            overBest.rectTransform.anchoredPosition = new Vector2(0, -174);
-            overBest.rectTransform.sizeDelta = new Vector2(0, 44);
-
-            VerticalLayoutGroup column = UIFactory.Column(panel.transform, 18,
-                new RectOffset(48, 48, 0, 0), "Buttons");
-            var columnRect = (RectTransform)column.transform;
-            columnRect.anchorMin = new Vector2(0, 0);
-            columnRect.anchorMax = new Vector2(1, 0);
-            columnRect.pivot = new Vector2(0.5f, 0f);
-            columnRect.anchoredPosition = new Vector2(0, 40);
-            columnRect.sizeDelta = new Vector2(0, 370);
-
-            overContinue = PanelButton(column.transform, Strings.Key.KeepPlaying, OnContinueWithAd);
-            PanelButton(column.transform, Strings.Key.Retry, RestartSame);
-            PanelButton(column.transform, Strings.Key.Home, GoHome);
+            Transform buttons = ButtonColumn(panel.transform, 370);
+            PanelButton(buttons, Strings.Key.KeepPlaying, OnContinueWithAd);
+            PanelButton(buttons, Strings.Key.Retry, RestartSame);
+            PanelButton(buttons, Strings.Key.Home, GoHome);
 
             return shade.gameObject;
         }
@@ -254,31 +213,16 @@ namespace Tilevault.Game.Screens
         GameObject BuildWinOverlay(Theme theme)
         {
             RectTransform shade = OverlayShade("WinOverlay", out Image panel, 460);
+            winTitle = UIFactory.TopLabel(panel.transform, "", 48, theme.HeadingText, 44, 90, "Title");
 
-            winTitle = UIFactory.Label(panel.transform, "", 48, theme.HeadingText,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Title");
-            winTitle.rectTransform.anchorMin = new Vector2(0, 1);
-            winTitle.rectTransform.anchorMax = new Vector2(1, 1);
-            winTitle.rectTransform.pivot = new Vector2(0.5f, 1f);
-            winTitle.rectTransform.anchoredPosition = new Vector2(0, -44);
-            winTitle.rectTransform.sizeDelta = new Vector2(0, 90);
-
-            VerticalLayoutGroup column = UIFactory.Column(panel.transform, 18,
-                new RectOffset(48, 48, 0, 0), "Buttons");
-            var columnRect = (RectTransform)column.transform;
-            columnRect.anchorMin = new Vector2(0, 0);
-            columnRect.anchorMax = new Vector2(1, 0);
-            columnRect.pivot = new Vector2(0.5f, 0f);
-            columnRect.anchoredPosition = new Vector2(0, 40);
-            columnRect.sizeDelta = new Vector2(0, 250);
-
-            PanelButton(column.transform, Strings.Key.KeepGoing, () =>
+            Transform buttons = ButtonColumn(panel.transform, 250);
+            PanelButton(buttons, Strings.Key.KeepGoing, () =>
             {
                 game.WinAcknowledged = true;
                 winOverlay.SetActive(false);
                 input.Enabled = true;
             });
-            PanelButton(column.transform, Strings.Key.Home, GoHome);
+            PanelButton(buttons, Strings.Key.Home, GoHome);
 
             return shade.gameObject;
         }
@@ -294,8 +238,6 @@ namespace Tilevault.Game.Screens
             UIFactory.SizedAs(button.GameObject, 100);
             return button;
         }
-
-        // ---- starting ---------------------------------------------------------
 
         public void StartNew(int size, GameMode mode)
         {
@@ -356,8 +298,6 @@ namespace Tilevault.Game.Screens
             App.I.Save.Save();
         }
 
-        // ---- input ------------------------------------------------------------
-
         void OnSwipe(Direction direction)
         {
             if (game == null || board.Animating) return;
@@ -403,7 +343,7 @@ namespace Tilevault.Game.Screens
 
             if (game.UseDelete(x, y))
             {
-                App.I.Audio.PlayMerge(4);
+                App.I.Audio.PlayMerge(DeleteSoundValue);
                 App.I.Haptics.Medium();
                 board.Track(game.Board);
             }
@@ -412,8 +352,6 @@ namespace Tilevault.Game.Screens
             Refresh();
             PersistIfPlaying();
         }
-
-        // ---- power-ups --------------------------------------------------------
 
         void OnUndo()
         {
@@ -474,7 +412,6 @@ namespace Tilevault.Game.Screens
             Refresh();
         }
 
-        /// <summary>Out of charges: offer a rewarded ad, and say so when none is available.</summary>
         void OfferCharges(PowerUp powerUp)
         {
             App app = App.I;
@@ -491,8 +428,6 @@ namespace Tilevault.Game.Screens
                 }
             });
         }
-
-        // ---- overlays ---------------------------------------------------------
 
         void OnPause() => SetPaused(true);
 
@@ -522,7 +457,7 @@ namespace Tilevault.Game.Screens
             SubmitScore();
 
             overScore.text = Strings.Get(Strings.Key.ScoreValue, game.Score);
-            overBest.text = NewBest ? Strings.Get(Strings.Key.NewBest) : "";
+            overBest.text = newBest ? Strings.Get(Strings.Key.NewBest) : "";
             overOverlay.SetActive(true);
 
             App.I.Save.ClearGame();
@@ -532,8 +467,6 @@ namespace Tilevault.Game.Screens
             App.I.Ads.TryShowInterstitial();
         }
 
-        bool NewBest;
-
         void SubmitScore()
         {
             if (scoreSubmitted) return;
@@ -542,14 +475,13 @@ namespace Tilevault.Game.Screens
             if (isDaily)
             {
                 App.I.Save.RecordDaily(dailyDay, game.Score);
-                NewBest = false;
+                newBest = false;
                 return;
             }
 
-            NewBest = App.I.Save.SubmitScore(game.Size, game.Mode, game.Score);
+            newBest = App.I.Save.SubmitScore(game.Size, game.Mode, game.Score);
         }
 
-        /// <summary>Clears room to keep playing, paid for with a rewarded ad.</summary>
         void OnContinueWithAd()
         {
             App app = App.I;
@@ -561,26 +493,13 @@ namespace Tilevault.Game.Screens
                     return;
                 }
 
-                ClearSmallestTiles(4);
+                game.ClearSmallestTiles(GameConfig.TilesClearedOnContinue);
                 scoreSubmitted = false;
                 overOverlay.SetActive(false);
                 input.Enabled = true;
                 board.Track(game.Board);
                 Refresh();
             });
-        }
-
-        void ClearSmallestTiles(int count)
-        {
-            var found = new List<(int x, int y, int value)>();
-            for (int y = 0; y < game.Size; y++)
-            for (int x = 0; x < game.Size; x++)
-                if (game.Board[x, y].IsTile)
-                    found.Add((x, y, game.Board[x, y].Value));
-
-            found.Sort((a, b) => a.value.CompareTo(b.value));
-            for (int i = 0; i < count && i < found.Count; i++)
-                game.Board[found[i].x, found[i].y] = Cell.Empty;
         }
 
         void RestartSame()
@@ -595,9 +514,7 @@ namespace Tilevault.Game.Screens
             App.I.GoHome();
         }
 
-        // ---- state ------------------------------------------------------------
-
-        /// <summary>Called on pause, focus loss and quit, so a kill never loses a game.</summary>
+        // Called on pause, focus loss and quit, so a kill never loses a game.
         public void PersistIfPlaying()
         {
             if (game == null || isDaily) return;
@@ -615,29 +532,32 @@ namespace Tilevault.Game.Screens
                 : App.I.Save.BestScore(game.Size, game.Mode).ToString();
 
             modeLabel.text = isDaily
-                ? $"{Strings.Get(Strings.Key.DailyChallenge)}"
-                : $"{Strings.Get(game.Mode == GameMode.Classic ? Strings.Key.ModeClassic : Strings.Key.ModeStones)} {Strings.SizeLabel(game.Size)}";
-
-            undo.Text = $"{Strings.Get(Strings.Key.Undo)} {game.ChargesOf(PowerUp.Undo)}";
-            delete.Text = $"{Strings.Get(Strings.Key.Delete)} {game.ChargesOf(PowerUp.Delete)}";
-            shuffle.Text = $"{Strings.Get(Strings.Key.Shuffle)} {game.ChargesOf(PowerUp.Shuffle)}";
+                ? Strings.Get(Strings.Key.DailyChallenge)
+                : $"{Strings.ModeName(game.Mode)} {Strings.SizeLabel(game.Size)}";
 
             Theme theme = App.I.Theme;
-            Color dim = new Color(theme.ButtonFill.r, theme.ButtonFill.g, theme.ButtonFill.b, 0.35f);
+            Color dim = UIFactory.Dimmed(theme.ButtonFill);
 
-            undo.Tint(game.CanUndo ? theme.ButtonFill : dim, theme.ButtonText);
-            delete.Tint(deleteMode ? theme.Accent
-                : game.ChargesOf(PowerUp.Delete) > 0 ? theme.ButtonFill : dim, theme.ButtonText);
-            shuffle.Tint(game.ChargesOf(PowerUp.Shuffle) > 0 ? theme.ButtonFill : dim, theme.ButtonText);
+            ShowCharges(undo, Strings.Key.Undo, PowerUp.Undo, game.CanUndo ? theme.ButtonFill : dim);
+            ShowCharges(delete, Strings.Key.Delete, PowerUp.Delete,
+                deleteMode ? theme.Accent : game.ChargesOf(PowerUp.Delete) > 0 ? theme.ButtonFill : dim);
+            ShowCharges(shuffle, Strings.Key.Shuffle, PowerUp.Shuffle,
+                game.ChargesOf(PowerUp.Shuffle) > 0 ? theme.ButtonFill : dim);
+        }
+
+        void ShowCharges(UiButton button, string key, PowerUp powerUp, Color fill)
+        {
+            button.Text = $"{Strings.Get(key)} {game.ChargesOf(powerUp)}";
+            button.Tint(fill, App.I.Theme.ButtonText);
         }
 
         protected override void OnShow()
         {
-            if (game != null)
-            {
-                board.Track(game.Board);
-                Refresh();
-            }
+            if (game == null) return;
+            board.Track(game.Board);
+            // A move interrupted by hiding the screen never ran AfterMove, so input is re-derived here.
+            input.Enabled = !pauseOverlay.activeSelf && !overOverlay.activeSelf && !winOverlay.activeSelf;
+            Refresh();
         }
 
         protected override void OnHide() => PersistIfPlaying();
@@ -690,15 +610,7 @@ namespace Tilevault.Game.Screens
         }
 
 #if UNITY_EDITOR
-        /// <summary>
-        /// Automation seams for the screenshot pass. Editor-only by compilation,
-        /// so none of this can reach a player build.
-        /// </summary>
-        /// <summary>
-        /// Starts a seeded game the capture script can then drive with real
-        /// moves — store screenshots show positions the rules actually produce,
-        /// not hand-placed boards that could never occur.
-        /// </summary>
+        // Screenshot seams, editor-only by compilation; captures play real seeded moves, not hand-placed boards.
         public void CaptureStart(int size, GameMode mode, ulong seed)
         {
             isDaily = false;
@@ -712,7 +624,6 @@ namespace Tilevault.Game.Screens
             Refresh();
         }
 
-        /// <summary>Applies a move instantly, with no animation to wait on.</summary>
         public void CapturePlay(Direction direction)
         {
             if (game == null) return;
@@ -734,10 +645,7 @@ namespace Tilevault.Game.Screens
             winOverlay.SetActive(true);
         }
 
-        /// <summary>
-        /// Re-measures the grid. Needed in the editor, where no frame ticks and
-        /// the layout only settles when something forces it.
-        /// </summary>
+        // In the editor no frame ticks, so the layout settles only when forced.
         public void CaptureRelayout()
         {
             if (game != null) board.Relayout(game.Board);

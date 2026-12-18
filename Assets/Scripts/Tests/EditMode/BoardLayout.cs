@@ -3,14 +3,7 @@ using Tilevault.Core;
 
 namespace Tilevault.Tests
 {
-    /// <summary>
-    /// Reads and writes boards as text so a test states its grid literally.
-    /// Rows are written top-down; the grid's origin is bottom-left, so the first
-    /// text row is the highest y.
-    ///
-    /// <c>"."</c> empty, a number is a tile, <c>"S"</c> or <c>"S5"</c> a stone
-    /// with an optional remaining-move count.
-    /// </summary>
+    // Rows top-down (origin is bottom-left); "." empty, a number a tile, "S" or "S5" a stone.
     public static class BoardLayout
     {
         public static Board Parse(params string[] rows)
@@ -49,7 +42,7 @@ namespace Tilevault.Tests
             return Cell.Tile(int.Parse(token));
         }
 
-        /// <summary>Renders values only — stones become <c>S</c>, timers omitted.</summary>
+        // Stones render as S; timers are omitted.
         public static string[] Render(Board board)
         {
             var rows = new string[board.Size];

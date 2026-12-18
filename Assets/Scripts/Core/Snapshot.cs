@@ -1,23 +1,21 @@
 namespace Tilevault.Core
 {
-    /// <summary>
-    /// A restorable point in the game. The RNG state travels with it, so
-    /// undo-then-replay reproduces the same spawns rather than letting the
-    /// player re-roll a bad one.
-    /// </summary>
+    // Carries the RNG state so undo-then-replay reproduces the same spawns instead of re-rolling a bad one.
     public sealed class Snapshot
     {
         public Cell[] Cells { get; }
         public int Score { get; }
         public ulong RngState { get; }
         public int[] Charges { get; }
+        public int MovesMade { get; }
 
-        public Snapshot(Cell[] cells, int score, ulong rngState, int[] charges)
+        public Snapshot(Cell[] cells, int score, ulong rngState, int[] charges, int movesMade)
         {
             Cells = cells;
             Score = score;
             RngState = rngState;
             Charges = charges;
+            MovesMade = movesMade;
         }
     }
 }

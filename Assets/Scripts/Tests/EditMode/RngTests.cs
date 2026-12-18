@@ -80,16 +80,16 @@ namespace Tilevault.Tests
             int fours = 0;
             const int draws = 100000;
             for (int i = 0; i < draws; i++)
-                if (rng.NextDouble() < GameConfig.SpawnFourProbability) fours++;
+                if (rng.NextDouble() < GameConfig.RareSpawnProbability) fours++;
 
             double ratio = (double)fours / draws;
-            Assert.That(ratio, Is.EqualTo(GameConfig.SpawnFourProbability).Within(0.01));
+            Assert.That(ratio, Is.EqualTo(GameConfig.RareSpawnProbability).Within(0.01));
         }
     }
 
     public class DailySeedTests
     {
-        /// <summary>Local, because BitOperations is not in Unity's .NET Standard profile.</summary>
+        // Local: BitOperations is not in Unity's .NET Standard profile.
         static int PopCount(ulong v)
         {
             int n = 0;
@@ -115,8 +115,7 @@ namespace Tilevault.Tests
 
             Assert.AreNotEqual(a, b);
 
-            // Consecutive days must not produce near-identical boards, so insist
-            // the mixed values differ in a good share of their bits.
+            // Consecutive days must not produce near-identical boards.
             Assert.Greater(PopCount(a ^ b), 16, "Day-to-day seeds should avalanche, not increment.");
         }
 

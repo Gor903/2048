@@ -8,17 +8,9 @@ using UnityEngine;
 
 namespace Tilevault.Editor
 {
-    /// <summary>
-    /// Apply, Verify and Build — each reachable from the menu and from the
-    /// command line. Nothing the release depends on is a checkbox someone has to
-    /// remember ticking; it is all set here by script.
-    ///
-    /// Build calls Verify first and refuses to run when Verify returns anything.
-    /// </summary>
+    // Nothing the release depends on is a checkbox to remember; Build refuses to run unless Verify is clean.
     public static class ReleaseTool
     {
-        // ---- apply ------------------------------------------------------------
-
         [MenuItem("Tilevault/Release/Apply Settings")]
         public static void Apply()
         {
@@ -46,8 +38,7 @@ namespace Tilevault.Editor
             PlayerSettings.SetManagedStrippingLevel(
                 UnityEditor.Build.NamedBuildTarget.Android, ManagedStrippingLevel.High);
 
-            // Draw inside the cutout rather than letterboxing around it; the
-            // interface keeps itself clear with SafeAreaFitter.
+            // Draw inside the cutout instead of letterboxing; SafeAreaFitter keeps the UI clear of it.
             PlayerSettings.Android.renderOutsideSafeArea = true;
 
             PlayerSettings.Android.forceInternetPermission = ReleaseSettings.RequiresInternet;
@@ -79,11 +70,7 @@ namespace Tilevault.Editor
             Debug.Log("[Tilevault] Release settings applied.");
         }
 
-        /// <summary>
-        /// Adaptive is the only non-obsolete Android icon kind in Unity 6 —
-        /// Legacy and Round both redirect to it — and it takes two layers rather
-        /// than one flattened image.
-        /// </summary>
+        // Adaptive is the only non-obsolete Android icon kind in Unity 6, and it takes two layers.
         static void ApplyIcons()
         {
             var target = UnityEditor.Build.NamedBuildTarget.Android;
@@ -110,13 +97,7 @@ namespace Tilevault.Editor
             PlayerSettings.SetPlatformIcons(target, kind, adaptive);
         }
 
-        // ---- verify -----------------------------------------------------------
-
-        /// <summary>
-        /// Returns a list of problems. Empty means the project is releasable.
-        /// Checks the same things Apply sets, plus the ones that go wrong
-        /// silently — a deleted manifest, a blank icon, a debug flag left on.
-        /// </summary>
+        // Also catches what goes wrong silently: a deleted manifest, a blank icon, a debug flag left on.
         public static List<string> Verify()
         {
             var problems = new List<string>();
@@ -166,8 +147,7 @@ namespace Tilevault.Editor
                 problems.Add($"forceInternetPermission is {PlayerSettings.Android.forceInternetPermission}, " +
                              $"expected {ReleaseSettings.RequiresInternet}.");
 
-            // The trap this check exists for: deleting the manifest restores the
-            // network permission with no warning anywhere.
+            // Deleting the manifest restores the network permission with no warning anywhere.
             if (!File.Exists(ReleaseSettings.ManifestPath))
                 problems.Add($"Custom manifest is missing at {ReleaseSettings.ManifestPath}; " +
                              "without it Unity adds the network permission back.");
@@ -177,9 +157,7 @@ namespace Tilevault.Editor
                 if (!ReleaseSettings.RequiresInternet && !manifest.Contains("permission.INTERNET"))
                     problems.Add("Custom manifest no longer removes the INTERNET permission.");
 
-                // This file replaces unityLibrary's manifest, so Unity contributes no
-                // activity of its own. Without one the app installs with no icon and
-                // cannot be started, and every other check here still passes.
+                // This manifest replaces unityLibrary's, so without a launcher activity the app installs but cannot start.
                 if (!manifest.Contains("android.intent.category.LAUNCHER"))
                     problems.Add("Custom manifest declares no LAUNCHER activity; " +
                                  "the app would install with no icon and no way to start.");
@@ -248,8 +226,6 @@ namespace Tilevault.Editor
                            string.Join("\n  - ", problems));
         }
 
-        // ---- build ------------------------------------------------------------
-
         [MenuItem("Tilevault/Release/Build Bundle")]
         public static void BuildMenu() => Build();
 
@@ -298,19 +274,14 @@ namespace Tilevault.Editor
                 ? $"[Tilevault] Build succeeded: {output}"
                 : $"[Tilevault] Build FAILED: {report.summary.result}, {report.summary.totalErrors} error(s)");
 
-            // The size in a build report measures the intermediate project, not
-            // the artifact. Read the file itself instead.
+            // A build report sizes the intermediate project, not the artifact, so read the file.
             if (ok && File.Exists(output))
                 Debug.Log($"[Tilevault] Artifact on disk: {new FileInfo(output).Length} bytes");
 
             return ok;
         }
 
-        /// <summary>
-        /// Signing credentials come from the environment, never from a file. An
-        /// unsigned build is still produced, but named so nobody can mistake it
-        /// for a releasable one.
-        /// </summary>
+        // Credentials come only from the environment; an unsigned build is named so nobody mistakes it.
         static bool ApplySigningFromEnvironment(out string note)
         {
             string keystore = Environment.GetEnvironmentVariable("TILEVAULT_KEYSTORE");
@@ -350,8 +321,6 @@ namespace Tilevault.Editor
             AssetDatabase.SaveAssets();
         }
 
-        // ---- command line -------------------------------------------------------
-
         public static void CIApply()
         {
             Apply();
@@ -377,7 +346,7 @@ namespace Tilevault.Editor
             EditorApplication.Exit(ok ? 0 : 1);
         }
 
-        /// <summary>Every upload needs a higher code; bumped here, never by hand.</summary>
+        // Bumped here, never by hand: the store rejects a code it has already seen.
         public static void CIBumpVersionCode()
         {
             PlayerSettings.Android.bundleVersionCode++;

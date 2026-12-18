@@ -18,8 +18,6 @@ namespace Tilevault.Tests
             return n;
         }
 
-        // ---- opening ----------------------------------------------------------
-
         [Test]
         public void NewGame_StartsWithTwoTiles()
         {
@@ -61,8 +59,6 @@ namespace Tilevault.Tests
                 Assert.AreEqual(GameConfig.StoneCount(size), stones, $"size {size}");
             }
         }
-
-        // ---- spawning ---------------------------------------------------------
 
         [Test]
         public void ValidMove_SpawnsExactlyOneTile()
@@ -111,8 +107,6 @@ namespace Tilevault.Tests
             return null;
         }
 
-        // ---- determinism ------------------------------------------------------
-
         [Test]
         public void SameSeed_ProducesIdenticalGames()
         {
@@ -136,8 +130,6 @@ namespace Tilevault.Tests
                 game.Move(AllDirections[i % AllDirections.Length]);
             return BoardLayout.Flat(game.Board) + " | " + game.Score;
         }
-
-        // ---- undo -------------------------------------------------------------
 
         [Test]
         public void Undo_RestoresBoardAndScore()
@@ -238,8 +230,6 @@ namespace Tilevault.Tests
                 "History must not grow without bound.");
         }
 
-        // ---- power-ups --------------------------------------------------------
-
         [Test]
         public void Delete_RemovesTheTileAndSpendsACharge()
         {
@@ -328,8 +318,6 @@ namespace Tilevault.Tests
             Assert.IsFalse(game.UseShuffle());
         }
 
-        // ---- win and lose -----------------------------------------------------
-
         [Test]
         public void Win_RaisedWhenTheTargetTileAppears()
         {
@@ -384,8 +372,6 @@ namespace Tilevault.Tests
             Assert.IsFalse(r.Changed);
         }
 
-        // ---- the gate: a whole session, no scene -------------------------------
-
         [Test]
         public void FullSession_PlaysFromOpeningToGameOver()
         {
@@ -434,6 +420,71 @@ namespace Tilevault.Tests
 
             Assert.AreEqual(0, CountStones(game.Board),
                 "Every seeded stone outlives its counter and goes.");
+        }
+
+        [Test]
+        public void Undo_OfAPowerUp_DoesNotRewindTheMoveCount()
+        {
+            var game = new GameState(4, GameMode.Classic, seed: 21);
+            game.Board.Clear();
+            game.Board[0, 0] = Cell.Tile(2);
+            game.Board[3, 3] = Cell.Tile(8);
+            game.Move(Direction.Right);
+            Assert.AreEqual(1, game.MovesMade);
+
+            game.UseDelete(3, 3);
+            game.Undo();
+
+            Assert.AreEqual(1, game.MovesMade, "Delete is not a move, so undoing it keeps the count.");
+        }
+
+        [Test]
+        public void Undo_OfAMove_RewindsTheMoveCount()
+        {
+            var game = new GameState(4, GameMode.Classic, seed: 21);
+            game.Board.Clear();
+            game.Board[0, 0] = Cell.Tile(2);
+            game.Move(Direction.Right);
+
+            game.Undo();
+
+            Assert.AreEqual(0, game.MovesMade);
+        }
+
+        [Test]
+        public void Move_AfterGameOver_ReturnsAFreshUnchangedResult()
+        {
+            var game = new GameState(3, GameMode.Classic, seed: 3);
+            game.Board.LoadFrom(BoardLayout.Parse(
+                "2 4 2",
+                "4 2 4",
+                "2 4 2").ToArray());
+            Assert.IsTrue(game.IsGameOver);
+
+            MoveResult first = game.Move(Direction.Left);
+            first.Moves.Add(new TileMove(0, 0, 1, 1, 2, false, 2));
+            MoveResult second = game.Move(Direction.Left);
+
+            Assert.IsFalse(second.Changed);
+            Assert.IsEmpty(second.Moves, "A shared no-change result would leak one caller's edits to the next.");
+        }
+
+        [Test]
+        public void ClearSmallestTiles_RemovesTheLowestValuesAndLeavesStones()
+        {
+            var game = new GameState(3, GameMode.Classic, seed: 3);
+            game.Board.LoadFrom(BoardLayout.Parse(
+                "2 64 S3",
+                "4 8 16",
+                "32 2 128").ToArray());
+
+            game.ClearSmallestTiles(GameConfig.TilesClearedOnContinue);
+
+            Assert.AreEqual(BoardLayout.Parse(
+                ". 64 S3",
+                ". . 16",
+                "32 . 128").ToArray(), game.Board.ToArray());
+            Assert.IsFalse(game.IsGameOver);
         }
 
         static int CountStones(Board b)

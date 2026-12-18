@@ -1,6 +1,6 @@
 namespace Tilevault.Core
 {
-    /// <summary>Indexes into the charge array, so the order here is persisted.</summary>
+    // Indexes the persisted charge array, so the order must never change.
     public enum PowerUp
     {
         Undo = 0,

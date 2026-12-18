@@ -11,19 +11,12 @@ using UnityEngine.UI;
 
 namespace Tilevault.Editor
 {
-    /// <summary>
-    /// Captures store screenshots by building the real interface and rendering
-    /// it to a texture — the frames show positions the rules actually produce,
-    /// and the whole set regenerates with one command when the art changes.
-    ///
-    /// No frame ticks in the editor, so every step forces its own layout pass
-    /// rather than waiting for one.
-    /// </summary>
+    // Renders the real UI with real seeded moves; no frame ticks in the editor, so every step forces layout.
     public static class ScreenshotTool
     {
         const int Width = 1080;
         const int Height = 1920;
-        public const string OutputDirectory = "Publishing/art/screenshots";
+        static string OutputDirectory => Path.Combine(ReleaseSettings.StoreArtDirectory, "screenshots");
 
         [MenuItem("Tilevault/Art/Capture Screenshots")]
         public static void CaptureAll()
@@ -36,8 +29,6 @@ namespace Tilevault.Editor
             {
                 GameScreen screen = Screen(app);
                 app.Stack.Replace(screen);
-                // A seeded game driven by real moves, so the board is a position
-                // the rules can actually reach.
                 app.Save.SubmitScore(4, GameMode.Classic, 4120);
                 screen.CaptureStart(4, GameMode.Classic, 20481);
                 PlayPattern(screen, 90);
@@ -58,8 +49,7 @@ namespace Tilevault.Editor
                 app.Stack.Replace(screen);
                 app.Save.SubmitScore(5, GameMode.Stones, 9640);
                 screen.CaptureStart(5, GameMode.Stones, 31337);
-                // Under the stone lifetime, or the screenshot for Stones mode
-                // shows a board with every stone already crumbled away.
+                // Fewer moves than the stone lifetime, or every stone has crumbled before the shot.
                 PlayPattern(screen, 9);
             }));
 
@@ -96,10 +86,7 @@ namespace Tilevault.Editor
 
         static GameScreen Screen(App app) => app.GetComponentInChildren<GameScreen>(true);
 
-        /// <summary>
-        /// Drives the board with a repeating direction cycle. Deterministic, so
-        /// re-running produces the same frames and the diff stays small.
-        /// </summary>
+        // Deterministic, so re-running produces the same frames and a small diff.
         static void PlayPattern(GameScreen screen, int moves)
         {
             Direction[] cycle = { Direction.Left, Direction.Down, Direction.Right, Direction.Down };
@@ -136,15 +123,13 @@ namespace Tilevault.Editor
                 cam.nearClipPlane = 0.1f;
                 cam.farClipPlane = 100f;
 
-                // Screen-space-camera lets the canvas render through a camera and
-                // therefore into a texture; overlay canvases cannot be captured.
+                // Overlay canvases cannot be captured; a camera canvas renders into a texture.
                 Canvas canvas = app.Canvas;
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = cam;
                 canvas.planeDistance = 10f;
 
-                // The device safe area belongs to the editor window, not to the
-                // frame being captured, so it must not shrink the layout here.
+                // The safe area belongs to the editor window, not the captured frame.
                 var fitter = app.SafeRoot.GetComponent<SafeAreaFitter>();
                 if (fitter != null) Object.DestroyImmediate(fitter);
                 UIFactory.Fill(app.SafeRoot);
@@ -156,8 +141,7 @@ namespace Tilevault.Editor
                 var canvasRect = (RectTransform)canvas.transform;
                 canvasRect.sizeDelta = new Vector2(Width, Height);
 
-                // Captures share a save file, so without this a theme chosen for
-                // one shot silently repaints every shot that follows it.
+                // Captures share a save file, so a theme chosen for one shot would repaint every later one.
                 app.Save.ResetAll();
                 app.Themes.Select(Theme.Classic);
                 app.ApplyTheme();
@@ -186,7 +170,6 @@ namespace Tilevault.Editor
             }
         }
 
-        /// <summary>Forces the layout the editor would otherwise never run.</summary>
         static void Settle(App app)
         {
             Canvas.ForceUpdateCanvases();

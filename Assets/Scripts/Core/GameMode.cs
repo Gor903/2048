@@ -1,6 +1,6 @@
 namespace Tilevault.Core
 {
-    /// <summary>Rule sets. Best scores are stored per (size, mode) pair.</summary>
+    // The order is persisted in save slots, so append only.
     public enum GameMode
     {
         Classic,

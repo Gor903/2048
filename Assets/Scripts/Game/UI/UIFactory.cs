@@ -4,20 +4,12 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.UI
 {
-    /// <summary>
-    /// Builds the interface from code. Keeping the hierarchy here rather than in
-    /// a scene file means layout changes are reviewable as a diff and the whole
-    /// interface can be rebuilt headlessly for screenshots.
-    /// </summary>
+    // Layout lives in code, so changes are reviewable as a diff and the UI rebuilds headlessly for screenshots.
     public static class UIFactory
     {
         static Font cachedFont;
 
-        /// <summary>
-        /// Unity's built-in font. Legacy uGUI text is used throughout rather than
-        /// TextMeshPro, whose font assets would have to be generated through the
-        /// editor GUI and committed as binaries.
-        /// </summary>
+        // Legacy uGUI text over TextMeshPro, whose font assets would be editor-generated binaries.
         public static Font Font
         {
             get
@@ -40,7 +32,6 @@ namespace Tilevault.Game.UI
             return rt;
         }
 
-        /// <summary>Stretches a transform to fill its parent, with optional insets.</summary>
         public static RectTransform Fill(RectTransform rt, float left = 0, float right = 0, float top = 0, float bottom = 0)
         {
             rt.anchorMin = Vector2.zero;
@@ -87,10 +78,6 @@ namespace Tilevault.Game.UI
             return label;
         }
 
-        /// <summary>
-        /// A filled rounded button with a centred label. The returned component
-        /// carries both so callers can retint and relabel without a Find().
-        /// </summary>
         public static UiButton Button(Transform parent, string text, Color fill, Color textColour,
             Action onClick, int fontSize = 34, int cornerRadius = 12, string name = null)
         {
@@ -143,9 +130,42 @@ namespace Tilevault.Game.UI
             return layout;
         }
 
+        public const float DimAlpha = 0.35f;
+
+        public static Color Dimmed(Color colour)
+        {
+            colour.a = DimAlpha;
+            return colour;
+        }
+
+        public static Text TopLabel(Transform parent, string text, int fontSize, Color colour, float top, float height,
+            string name = "Heading")
+        {
+            Text label = Label(parent, text, fontSize, colour, TextAnchor.MiddleCenter, FontStyle.Bold, name);
+            label.rectTransform.anchorMin = new Vector2(0, 1);
+            label.rectTransform.anchorMax = new Vector2(1, 1);
+            label.rectTransform.pivot = new Vector2(0.5f, 1f);
+            label.rectTransform.anchoredPosition = new Vector2(0, -top);
+            label.rectTransform.sizeDelta = new Vector2(0, height);
+            return label;
+        }
+
+        public static UiButton BottomButton(Transform parent, string text, Color fill, Color textColour, Action onClick)
+        {
+            UiButton button = Button(parent, text, fill, textColour, onClick, 36, 14);
+            RectTransform rect = button.RectTransform;
+            rect.anchorMin = new Vector2(0.5f, 0f);
+            rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0, 150);
+            rect.sizeDelta = new Vector2(560, 100);
+            return button;
+        }
+
         public static LayoutElement SizedAs(GameObject go, float height = -1, float width = -1, float flexibleWidth = -1)
         {
-            var element = go.GetComponent<LayoutElement>() ?? go.AddComponent<LayoutElement>();
+            // Not ??: Unity's overloaded null means a missing component is not C# null in the editor.
+            if (!go.TryGetComponent(out LayoutElement element)) element = go.AddComponent<LayoutElement>();
             if (height >= 0) element.preferredHeight = height;
             if (width >= 0) element.preferredWidth = width;
             if (flexibleWidth >= 0) element.flexibleWidth = flexibleWidth;
@@ -153,7 +173,6 @@ namespace Tilevault.Game.UI
         }
     }
 
-    /// <summary>A button plus the pieces a screen needs to restyle it on a theme change.</summary>
     public sealed class UiButton
     {
         public readonly Button Button;
@@ -169,12 +188,6 @@ namespace Tilevault.Game.UI
 
         public GameObject GameObject => Button.gameObject;
         public RectTransform RectTransform => (RectTransform)Button.transform;
-
-        public bool Interactable
-        {
-            get => Button.interactable;
-            set => Button.interactable = value;
-        }
 
         public string Text
         {
