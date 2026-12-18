@@ -119,8 +119,10 @@ namespace Tilevault.Tests.PlayMode
 
                 if (Describe(Screen.Game.Board) != before)
                 {
-                    Assert.AreEqual(3, CountTiles(Screen.Game.Board),
-                        "Two opening tiles plus one spawned.");
+                    // Equal opening tiles in line merge on the first move, which scores and leaves one fewer.
+                    int merged = Screen.Game.Score > 0 ? 1 : 0;
+                    Assert.AreEqual(2 - merged + 1, CountTiles(Screen.Game.Board),
+                        "Two opening tiles, less any merge, plus one spawned.");
                     yield break;
                 }
             }
