@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Deleting this file silently restores the permissions removed below, with no
-  warning from anywhere. ReleaseTool's preflight checks that it exists for that
-  reason, and fails the build when it does not.
+  ReleaseTool's preflight checks that this file exists and that its INTERNET
+  permission matches ReleaseSettings.RequiresInternet.
 
   This file replaces unityLibrary's manifest rather than adding to it, so the
   launcher activity below has to be declared here — without it the app installs
@@ -11,9 +10,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
           xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Unity adds these itself even though the game never opens a socket. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <!-- AdMob loads the banner and rewarded ads over the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Haptics. The only permission the game genuinely uses. -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -22,12 +21,13 @@
     <application android:extractNativeLibs="false">
 
         <!-- Class and lib name follow the GameActivity application entry; both change together. -->
+        <!-- Hardware acceleration on, because AdMob renders its ads in a WebView. -->
         <activity android:name="com.unity3d.player.UnityPlayerGameActivity"
                   android:theme="@style/BaseUnityGameActivityTheme"
                   android:screenOrientation="portrait"
                   android:launchMode="singleTask"
                   android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density"
-                  android:hardwareAccelerated="false"
+                  android:hardwareAccelerated="true"
                   android:resizeableActivity="false"
                   android:exported="true">
             <intent-filter>
