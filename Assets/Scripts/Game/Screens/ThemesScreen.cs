@@ -22,20 +22,43 @@ namespace Tilevault.Game.Screens
         UiButton back;
         readonly List<Row> rows = new List<Row>();
 
+        const float ListTop = 190, ListBottom = 280, RowSpacing = 20;
+        const int SidePadding = 60;
+
+        // Thirteen cards outgrow a phone screen, so the list scrolls between the heading and the back button.
+        VerticalLayoutGroup ScrollingColumn()
+        {
+            RectTransform viewport = UIFactory.Fill(UIFactory.Rect("Viewport", Root), 0, 0, ListTop, ListBottom);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            // A clear Image gives the drag a raycast target in the gaps between cards.
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
+
+            VerticalLayoutGroup column = UIFactory.Column(viewport, RowSpacing,
+                new RectOffset(SidePadding, SidePadding, 0, 0), "Themes");
+            column.childAlignment = TextAnchor.UpperCenter;
+            var content = (RectTransform)column.transform;
+            content.anchorMin = new Vector2(0, 1);
+            content.anchorMax = new Vector2(1, 1);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = Vector2.zero;
+            column.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.viewport = viewport;
+            scroll.content = content;
+            return column;
+        }
+
         protected override void BuildContent()
         {
             Theme theme = App.I.Theme;
 
             heading = UIFactory.TopLabel(Root, Strings.Get(Strings.Key.Themes), 64, theme.HeadingText, 60, 90);
 
-            VerticalLayoutGroup column = UIFactory.Column(Root, 20, new RectOffset(60, 60, 0, 0), "Themes");
-            var columnRect = (RectTransform)column.transform;
-            columnRect.anchorMin = new Vector2(0, 1);
-            columnRect.anchorMax = new Vector2(1, 1);
-            columnRect.pivot = new Vector2(0.5f, 1f);
-            columnRect.anchoredPosition = new Vector2(0, -190);
-            columnRect.sizeDelta = new Vector2(0, 900);
-
+            VerticalLayoutGroup column = ScrollingColumn();
             foreach (Theme t in Theme.All)
                 rows.Add(BuildRow(column.transform, t));
 
@@ -51,7 +74,7 @@ namespace Tilevault.Game.Screens
             Image card = UIFactory.Panel(parent, t.GridBackground, 16, $"Theme_{t.Id}");
             UIFactory.SizedAs(card.gameObject, 170);
 
-            Text name = UIFactory.Label(card.transform, Strings.Get(t.NameKey), 38, t.ButtonText,
+            Text name = UIFactory.Label(card.transform, Strings.Get(t.NameKey), 38, t.CardText,
                 TextAnchor.MiddleLeft, FontStyle.Bold, "Name");
             name.rectTransform.anchorMin = new Vector2(0, 1);
             name.rectTransform.anchorMax = new Vector2(1, 1);
@@ -129,7 +152,7 @@ namespace Tilevault.Game.Screens
 
                 row.Action.Label.fontSize = unlocked ? 30 : 24;
                 row.Card.color = row.Theme.GridBackground;
-                row.Name.color = row.Theme.ButtonText;
+                row.Name.color = row.Theme.CardText;
                 row.Action.Tint(row.Theme.ButtonFill, row.Theme.ButtonText);
 
                 // The active theme gets a brighter card so it reads as selected.
