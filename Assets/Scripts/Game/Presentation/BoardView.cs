@@ -10,14 +10,16 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.Presentation
 {
-    /// <summary>
-    /// Draws the grid and animates moves. Animation is advisory: once it ends,
-    /// the view resynchronises from the board itself, so a dropped frame or an
-    /// interrupted move can never leave the display disagreeing with the rules.
-    /// </summary>
+    // Animation is advisory: the view resyncs from the board afterwards, so display and rules never disagree.
     public sealed class BoardView : MonoBehaviour
     {
         public const float MoveDuration = 0.105f;
+        const float GrowInDuration = 0.11f;
+        const float MergePopStrength = 0.22f;
+        const float GapFraction = 0.022f;
+        const float FallbackSide = 600f;
+        const int BackdropRadius = 14;
+        const int CellRadius = 10;
 
         RectTransform root;
         RectTransform cellLayer;
@@ -33,7 +35,6 @@ namespace Tilevault.Game.Presentation
         float cellSize;
         float gap;
 
-        /// <summary>Raised when a tile is tapped, for the Delete power-up.</summary>
         public event Action<int, int> TileTapped;
 
         public bool Animating { get; private set; }
@@ -46,7 +47,7 @@ namespace Tilevault.Game.Presentation
             view.theme = theme;
 
             view.backdrop = rt.gameObject.AddComponent<Image>();
-            view.backdrop.sprite = SpriteFactory.RoundedRect(14);
+            view.backdrop.sprite = SpriteFactory.RoundedRect(BackdropRadius);
             view.backdrop.type = Image.Type.Sliced;
             view.backdrop.color = theme.GridBackground;
 
@@ -63,7 +64,6 @@ namespace Tilevault.Game.Presentation
             foreach (Image cell in emptyCells) cell.color = theme.EmptyCell;
         }
 
-        /// <summary>Rebuilds the empty-cell lattice for a board size.</summary>
         public void Build(int boardSize)
         {
             size = boardSize;
@@ -78,7 +78,7 @@ namespace Tilevault.Game.Presentation
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                Image cell = UIFactory.Panel(cellLayer, theme.EmptyCell, 10, $"Cell_{x}_{y}");
+                Image cell = UIFactory.Panel(cellLayer, theme.EmptyCell, CellRadius, $"Cell_{x}_{y}");
                 cell.raycastTarget = false;
                 var rt = (RectTransform)cell.transform;
                 rt.anchorMin = rt.anchorMax = Vector2.zero;
@@ -92,9 +92,10 @@ namespace Tilevault.Game.Presentation
         void Measure()
         {
             float side = Mathf.Min(root.rect.width, root.rect.height);
-            if (side <= 1f) side = 600f;   // before the first layout pass
+            // Before the first layout pass the rect is still zero.
+            if (side <= 1f) side = FallbackSide;
 
-            gap = side * 0.022f;
+            gap = side * GapFraction;
             cellSize = (side - gap * (size + 1)) / size;
         }
 
@@ -107,9 +108,6 @@ namespace Tilevault.Game.Presentation
 
         int KeyOf(int x, int y) => y * size + x;
 
-        // ---- syncing ----------------------------------------------------------
-
-        /// <summary>Discards the animated state and redraws exactly what the board holds.</summary>
         public void SyncFrom(Board board)
         {
             if (board.Size != size) Build(board.Size);
@@ -132,7 +130,6 @@ namespace Tilevault.Game.Presentation
                 WireTap(tile, x, y);
             }
 
-            // Cells may have resized if the board changed size.
             for (int i = 0; i < emptyCells.Count; i++)
             {
                 int x = i % size, y = i / size;
@@ -153,12 +150,6 @@ namespace Tilevault.Game.Presentation
             trigger.triggers.Add(entry);
         }
 
-        // ---- animation --------------------------------------------------------
-
-        /// <summary>
-        /// Slides the tiles described by <paramref name="result"/>, then resyncs.
-        /// <paramref name="onComplete"/> runs after the resync.
-        /// </summary>
         public IEnumerator AnimateMove(MoveResult result, Board board, Action onComplete)
         {
             Animating = true;
@@ -192,7 +183,6 @@ namespace Tilevault.Game.Presentation
             }
 
             // These left `tiles` when the move started, so RecycleAll cannot see them.
-            // Returning them here keeps the invariant that a view is either placed or pooled.
             foreach (var m in moving)
             {
                 if (m.view == null) continue;
@@ -207,7 +197,7 @@ namespace Tilevault.Game.Presentation
             {
                 if (!m.Merged) continue;
                 if (tiles.TryGetValue(KeyOf(m.ToX, m.ToY), out TileView grown))
-                    grown.Pop(0.22f);
+                    grown.Pop(MergePopStrength);
             }
 
             if (result.Spawn.HasValue)
@@ -216,7 +206,6 @@ namespace Tilevault.Game.Presentation
                 if (tiles.TryGetValue(KeyOf(s.X, s.Y), out TileView spawned))
                 {
                     spawned.transform.localScale = Vector3.zero;
-                    spawned.Pop(0.0f);
                     StartCoroutine(GrowIn(spawned));
                 }
             }
@@ -225,21 +214,27 @@ namespace Tilevault.Game.Presentation
             onComplete?.Invoke();
         }
 
+        // A coroutine stops when the object is hidden, which would leave Animating stuck and input dead.
+        void OnDisable()
+        {
+            if (!Animating) return;
+            StopAllCoroutines();
+            Animating = false;
+            if (tracked != null) SyncFrom(tracked);
+        }
+
         static IEnumerator GrowIn(TileView tile)
         {
-            const float duration = 0.11f;
             float elapsed = 0f;
-            while (elapsed < duration && tile != null)
+            while (elapsed < GrowInDuration && tile != null)
             {
                 elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
+                float t = Mathf.Clamp01(elapsed / GrowInDuration);
                 tile.transform.localScale = Vector3.one * t;
                 yield return null;
             }
             if (tile != null) tile.transform.localScale = Vector3.one;
         }
-
-        // ---- pooling ----------------------------------------------------------
 
         TileView Take()
         {
@@ -266,7 +261,6 @@ namespace Tilevault.Game.Presentation
             tiles.Clear();
         }
 
-        /// <summary>Re-measures after a layout change, e.g. a rotation or a banner appearing.</summary>
         public void Relayout(Board board)
         {
             Measure();
@@ -276,11 +270,7 @@ namespace Tilevault.Game.Presentation
         Board tracked;
         float lastSide;
 
-        /// <summary>
-        /// The board is sized by a layout fitter, so its rect is not final until
-        /// after the first layout pass and changes again on rotation. Watching the
-        /// rect is cheaper and more reliable than trying to predict those moments.
-        /// </summary>
+        // The fitter only settles the rect after layout passes and rotations; watching it beats predicting them.
         void LateUpdate()
         {
             if (tracked == null || Animating) return;
@@ -292,7 +282,6 @@ namespace Tilevault.Game.Presentation
             Relayout(tracked);
         }
 
-        /// <summary>Remembers the board so layout changes can redraw it unprompted.</summary>
         public void Track(Board board)
         {
             tracked = board;

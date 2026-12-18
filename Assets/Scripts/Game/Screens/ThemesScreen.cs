@@ -7,10 +7,6 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.Screens
 {
-    /// <summary>
-    /// Palette picker. Locked themes offer a rewarded ad; when no ad service is
-    /// present the attempt fails politely and the theme stays locked.
-    /// </summary>
     public sealed class ThemesScreen : UiScreen
     {
         sealed class Row
@@ -26,18 +22,11 @@ namespace Tilevault.Game.Screens
         UiButton back;
         readonly List<Row> rows = new List<Row>();
 
-
         protected override void BuildContent()
         {
             Theme theme = App.I.Theme;
 
-            heading = UIFactory.Label(Root, Strings.Get(Strings.Key.Themes), 64, theme.HeadingText,
-                TextAnchor.MiddleCenter, FontStyle.Bold, "Heading");
-            heading.rectTransform.anchorMin = new Vector2(0, 1);
-            heading.rectTransform.anchorMax = new Vector2(1, 1);
-            heading.rectTransform.pivot = new Vector2(0.5f, 1f);
-            heading.rectTransform.anchoredPosition = new Vector2(0, -60);
-            heading.rectTransform.sizeDelta = new Vector2(0, 90);
+            heading = UIFactory.TopLabel(Root, Strings.Get(Strings.Key.Themes), 64, theme.HeadingText, 60, 90);
 
             VerticalLayoutGroup column = UIFactory.Column(Root, 20, new RectOffset(60, 60, 0, 0), "Themes");
             var columnRect = (RectTransform)column.transform;
@@ -50,17 +39,11 @@ namespace Tilevault.Game.Screens
             foreach (Theme t in Theme.All)
                 rows.Add(BuildRow(column.transform, t));
 
-            back = UIFactory.Button(Root, Strings.Get(Strings.Key.BackToHome),
-                theme.ButtonFill, theme.ButtonText, () =>
-                {
-                    App.I.Audio.PlayButton();
-                    App.I.Back();
-                }, 36, 14);
-            back.RectTransform.anchorMin = new Vector2(0.5f, 0f);
-            back.RectTransform.anchorMax = new Vector2(0.5f, 0f);
-            back.RectTransform.pivot = new Vector2(0.5f, 0f);
-            back.RectTransform.anchoredPosition = new Vector2(0, 150);
-            back.RectTransform.sizeDelta = new Vector2(560, 100);
+            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            {
+                App.I.Audio.PlayButton();
+                App.I.Back();
+            });
         }
 
         Row BuildRow(Transform parent, Theme t)
@@ -140,11 +123,9 @@ namespace Tilevault.Game.Screens
                 bool unlocked = app.Themes.IsUnlocked(row.Theme);
                 bool active = app.Theme.Id == row.Theme.Id;
 
-                row.Action.Text = active
-                    ? Strings.Get(Strings.Key.Unlocked)
-                    : unlocked
-                        ? Strings.Get(Strings.Key.Play)
-                        : Strings.Get(Strings.Key.WatchAdToUnlock);
+                row.Action.Text = Strings.Get(active ? Strings.Key.ThemeInUse
+                    : unlocked ? Strings.Key.ThemeUse
+                    : Strings.Key.WatchAdToUnlock);
 
                 row.Action.Label.fontSize = unlocked ? 30 : 24;
                 row.Card.color = row.Theme.GridBackground;

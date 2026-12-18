@@ -5,19 +5,11 @@ using UnityEngine;
 
 namespace Tilevault.Editor
 {
-    /// <summary>
-    /// Draws the icon and store art from the game's own palette, pixel by pixel
-    /// on the CPU, so the whole set regenerates with one command and needs no
-    /// graphics device.
-    ///
-    /// Everything here is deterministic: running it twice produces identical
-    /// files, which keeps the art out of the "regenerated, now the diff is huge"
-    /// category.
-    /// </summary>
+    // CPU-drawn and deterministic, so the set regenerates with one command, no GPU, and identical files.
     public static class ArtGenerator
     {
         public const string OutputDirectory = "Assets/Art/Generated";
-        public const string StoreDirectory = "Publishing/art";
+        static string StoreDirectory => ReleaseSettings.StoreArtDirectory;
 
         [MenuItem("Tilevault/Art/Generate All")]
         public static void GenerateAll()
@@ -28,8 +20,7 @@ namespace Tilevault.Editor
             // Application icon — full bleed, used for the legacy icon slots.
             WritePng(Path.Combine(OutputDirectory, "icon_1024.png"), BuildIcon(1024, bleed: true));
 
-            // Adaptive icon: the foreground must stay inside the middle 66%,
-            // because the launcher masks and animates the outer region away.
+            // The launcher masks and animates everything outside the middle 66% of an adaptive foreground.
             WritePng(Path.Combine(OutputDirectory, "icon_fg.png"), BuildIcon(432, bleed: false, safeFraction: 0.62f));
             WritePng(Path.Combine(OutputDirectory, "icon_bg.png"), BuildFlat(432, Theme.Classic.GridBackground));
 
@@ -44,12 +35,7 @@ namespace Tilevault.Editor
             Debug.Log($"[Tilevault] Art written to {OutputDirectory} and {StoreDirectory}");
         }
 
-        // ---- the mark ---------------------------------------------------------
-
-        /// <summary>
-        /// A 2x2 arrangement of tiles reading 2, 4, 8, 16 — the game's actual
-        /// subject, in the game's actual colours, legible at 48px.
-        /// </summary>
+        // Tiles 2, 4, 8, 16 in the game's own colours: the actual subject, legible at 48px.
         static Color32[] BuildIcon(int size, bool bleed, float safeFraction = 1f)
         {
             Theme theme = Theme.Classic;
@@ -85,11 +71,7 @@ namespace Tilevault.Editor
 
         static Color32[] BuildFlat(int size, Color colour) => NewCanvas(size, colour);
 
-        /// <summary>
-        /// 1024x500 feature graphic. Deliberately text-free: Play overlays the
-        /// app title on this image in several surfaces, and baked-in text
-        /// collides with it.
-        /// </summary>
+        // Text-free: Play overlays the app title on it, and baked-in text collides.
         static Color32[] BuildFeatureGraphic(int width, int height)
         {
             Theme theme = Theme.Classic;
@@ -128,15 +110,9 @@ namespace Tilevault.Editor
             return pixels;
         }
 
-        // ---- drawing ----------------------------------------------------------
-
         // ---- numerals ---------------------------------------------------------
 
-        /// <summary>
-        /// Digits as stroked polylines on a unit box, drawn with round caps.
-        /// A geometric stroke font suits the rounded tiles better than a segment
-        /// display, and needs no font asset or graphics device.
-        /// </summary>
+        // A stroke font needs no font asset or graphics device, and suits the rounded tiles.
         static readonly Vector2[][][] Digits =
         {
             // 0
@@ -176,7 +152,6 @@ namespace Tilevault.Editor
 
         static Vector2 V(float x, float y) => new Vector2(x, y);
 
-        /// <summary>Draws a number centred in the given box.</summary>
         static void DrawNumber(Color32[] pixels, int stride, int height, string text,
             float boxX, float boxY, float boxW, float boxH, Color colour)
         {
@@ -222,7 +197,6 @@ namespace Tilevault.Editor
             }
         }
 
-        /// <summary>Round-capped line: fill every pixel within half a stroke of the segment.</summary>
         static void DrawThickLine(Color32[] pixels, int stride, int height,
             Vector2 a, Vector2 b, float strokeWidth, Color colour)
         {
@@ -266,7 +240,6 @@ namespace Tilevault.Editor
             float radius, Color colour)
             => FillRounded(pixels, size, size, x, y, w, h, radius, colour);
 
-        /// <summary>Alpha-blended rounded rectangle with one pixel of feathering.</summary>
         static void FillRounded(Color32[] pixels, int stride, int height, float x, float y,
             float w, float h, float radius, Color colour)
         {
@@ -316,10 +289,7 @@ namespace Tilevault.Editor
             Object.DestroyImmediate(texture);
         }
 
-        /// <summary>
-        /// Icons must import uncompressed and readable, or Unity hands the build
-        /// a block-compressed texture and the launcher icon turns to mush.
-        /// </summary>
+        // Compressed icon imports reach the build block-compressed and the launcher icon turns to mush.
         static void ConfigureIconImportSettings()
         {
             foreach (string file in Directory.GetFiles(OutputDirectory, "*.png"))

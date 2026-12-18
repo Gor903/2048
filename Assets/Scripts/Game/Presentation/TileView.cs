@@ -6,7 +6,6 @@ using UnityEngine.UI;
 
 namespace Tilevault.Game.Presentation
 {
-    /// <summary>One tile or stone on the board. Owns only its own appearance.</summary>
     public sealed class TileView : MonoBehaviour
     {
         public RectTransform Rect { get; private set; }
@@ -16,8 +15,12 @@ namespace Tilevault.Game.Presentation
         public int Value { get; private set; }
         public bool IsStone { get; private set; }
 
-        float popTimer = -1f;
         const float PopDuration = 0.14f;
+        const float DefaultPopStrength = 0.18f;
+        const int CornerRadius = 10;
+        const float StoneFontScale = 0.34f;
+
+        float popTimer = -1f;
         float popStrength;
 
         public static TileView Create(Transform parent, float cellSize)
@@ -32,7 +35,7 @@ namespace Tilevault.Game.Presentation
             view.Rect = rt;
 
             view.background = rt.gameObject.AddComponent<Image>();
-            view.background.sprite = SpriteFactory.RoundedRect(10);
+            view.background.sprite = SpriteFactory.RoundedRect(CornerRadius);
             view.background.type = Image.Type.Sliced;
             view.background.raycastTarget = true;
 
@@ -51,7 +54,7 @@ namespace Tilevault.Game.Presentation
 
         static float FontScaleFor(int value, bool stone)
         {
-            if (stone) return 0.34f;
+            if (stone) return StoneFontScale;
             if (value >= 10000) return 0.26f;
             if (value >= 1000) return 0.31f;
             if (value >= 100) return 0.38f;
@@ -80,8 +83,7 @@ namespace Tilevault.Game.Presentation
 
         public void SetAnchoredPosition(Vector2 position) => Rect.anchoredPosition = position;
 
-        /// <summary>A brief scale overshoot — used on spawn and on merge.</summary>
-        public void Pop(float strength = 0.18f)
+        public void Pop(float strength = DefaultPopStrength)
         {
             popTimer = 0f;
             popStrength = strength;

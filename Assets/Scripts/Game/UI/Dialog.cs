@@ -1,15 +1,11 @@
 using System;
-using Tilevault.Game.Localisation;
 using Tilevault.Game.Services;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Tilevault.Game.UI
 {
-    /// <summary>
-    /// A modal panel over a dimmed backdrop. Built on demand and destroyed on
-    /// dismissal — dialogs are rare enough that pooling them would be noise.
-    /// </summary>
+    // Built on demand and destroyed on dismissal: dialogs are too rare to pool.
     public static class Dialog
     {
         public static GameObject Confirm(Transform parent, Theme theme, string message,
@@ -55,7 +51,7 @@ namespace Tilevault.Game.UI
             }
 
             UiButton cancel = UIFactory.Button(row.transform, cancelText,
-                new Color(theme.ButtonFill.r, theme.ButtonFill.g, theme.ButtonFill.b, 0.35f),
+                UIFactory.Dimmed(theme.ButtonFill),
                 theme.HeadingText, () =>
                 {
                     Close();
@@ -74,7 +70,6 @@ namespace Tilevault.Game.UI
             return shade.gameObject;
         }
 
-        /// <summary>A short message that fades itself away. Used for "Out of charges".</summary>
         public static void Toast(MonoBehaviour host, Transform parent, Theme theme, string message)
         {
             Image panel = UIFactory.Panel(parent, theme.Accent, 14, "Toast");
@@ -108,6 +103,5 @@ namespace Tilevault.Game.UI
             if (panel != null) UnityEngine.Object.Destroy(panel.gameObject);
         }
 
-        public static string Text(string key) => Strings.Get(key);
     }
 }

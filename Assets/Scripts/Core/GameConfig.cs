@@ -2,18 +2,16 @@ using System;
 
 namespace Tilevault.Core
 {
-    /// <summary>
-    /// Tuning constants. Every number the rules depend on lives here, so balance
-    /// changes never require hunting through the logic.
-    /// </summary>
+    // Every number the rules depend on lives here, so balance changes never mean hunting through logic.
     public static class GameConfig
     {
         public const int MinSize = 3;
         public const int MaxSize = 6;
         public const int DefaultSize = 4;
 
-        /// <summary>Chance a spawned tile is a 4 rather than a 2.</summary>
-        public const double SpawnFourProbability = 0.1;
+        public const int SpawnValue = 2;
+        public const int RareSpawnValue = 4;
+        public const double RareSpawnProbability = 0.1;
 
         public const int UndoDepth = 10;
         public const int PowerUpChargesPerGame = 3;
@@ -21,13 +19,16 @@ namespace Tilevault.Core
 
         public const int StoneLifetimeMoves = 15;
 
-        /// <summary>Bounded retries when a shuffle reproduces the layout it started from.</summary>
+        // Bounded, so a shuffle that keeps reproducing its own layout cannot loop forever.
         public const int ShuffleRetries = 8;
 
-        /// <summary>
-        /// 2048 is not practically reachable on a 3x3 grid, so the target scales
-        /// with the board.
-        /// </summary>
+        // How much room a rewarded "keep playing" buys after a game over.
+        public const int TilesClearedOnContinue = 4;
+
+        public static readonly int PowerUpCount = Enum.GetValues(typeof(PowerUp)).Length;
+        public static readonly int ModeCount = Enum.GetValues(typeof(GameMode)).Length;
+
+        // 2048 is not practically reachable on 3x3, so the target scales with the board.
         public static int WinTarget(int size)
         {
             switch (size)
@@ -40,7 +41,6 @@ namespace Tilevault.Core
             }
         }
 
-        /// <summary>Stones seeded at the start of a Stones game. Two on the default 4x4.</summary>
         public static int StoneCount(int size)
         {
             RequireValidSize(size);
@@ -52,7 +52,7 @@ namespace Tilevault.Core
         public static void RequireValidSize(int size)
         {
             if (!IsValidSize(size))
-                throw new ArgumentOutOfRangeException(nameof(size), size, "Board size must be 3..6.");
+                throw new ArgumentOutOfRangeException(nameof(size), size, $"Board size must be {MinSize}..{MaxSize}.");
         }
     }
 }

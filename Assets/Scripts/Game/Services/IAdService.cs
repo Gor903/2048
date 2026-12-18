@@ -9,11 +9,7 @@ namespace Tilevault.Game.Services
         UnlockTheme
     }
 
-    /// <summary>
-    /// Every ad in the game goes through this one seam, so ads can be disabled,
-    /// swapped or stubbed from a single place — and so the game builds, runs and
-    /// tests with no ad SDK present at all.
-    /// </summary>
+    // The single ad seam, so the game builds, runs and tests with no ad SDK present.
     public interface IAdService
     {
         bool Initialised { get; }
@@ -24,16 +20,11 @@ namespace Tilevault.Game.Services
         void ShowBanner();
         void HideBanner();
 
-        /// <summary>Consults the frequency policy; returns false when it declined.</summary>
         bool TryShowInterstitial();
 
-        /// <summary>
-        /// <paramref name="onReward"/> runs only if the ad completed. Called with
-        /// false when there was no fill, no network, or the player dismissed it.
-        /// </summary>
+        // Called with false on no fill, no network or a dismissed ad.
         void ShowRewarded(RewardedPlacement placement, Action<bool> onReward);
 
-        /// <summary>Re-opens the consent form from Settings.</summary>
         void ShowPrivacyOptions();
 
         void NoteGameFinished();

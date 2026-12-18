@@ -19,7 +19,6 @@ namespace Tilevault.Game.Screens
         UiButton themesButton;
         UiButton settingsButton;
 
-
         protected override void BuildContent()
         {
             App app = App.I;
@@ -110,10 +109,7 @@ namespace Tilevault.Game.Screens
 
             bestLabel.text = $"{Strings.Get(Strings.Key.Best)}  {app.Save.BestScore(size, gameMode)}";
 
-            string modeName = Strings.Get(gameMode == GameMode.Classic
-                ? Strings.Key.ModeClassic
-                : Strings.Key.ModeStones);
-            modeButton.Text = $"{Strings.Get(Strings.Key.Mode)}: {modeName} {Strings.SizeLabel(size)}";
+            modeButton.Text = $"{Strings.Get(Strings.Key.Mode)}: {Strings.ModeName(gameMode)} {Strings.SizeLabel(size)}";
 
             play.Text = app.Save.Data.hasSavedGame
                 ? Strings.Get(Strings.Key.Resume)
@@ -137,7 +133,7 @@ namespace Tilevault.Game.Screens
                 b.Tint(theme.ButtonFill, theme.ButtonText);
         }
 
-        /// <summary>Home is the root: back exits, which the stack handles.</summary>
+        // Home is the root: back falls through to the exit dialog.
         public override bool OnBack() => false;
     }
 }

@@ -3,18 +3,12 @@ using UnityEngine;
 
 namespace Tilevault.Game.UI
 {
-    /// <summary>
-    /// Generates the few shapes the interface needs instead of shipping sprite
-    /// files. Each shape is built once and cached; they are 9-sliced, so one
-    /// small texture serves a tile and a full-width panel alike.
-    /// </summary>
+    // Generated and cached instead of shipped; 9-sliced, so one small texture serves a tile and a panel alike.
     public static class SpriteFactory
     {
         static readonly Dictionary<int, Sprite> RoundedCache = new Dictionary<int, Sprite>();
         static Sprite white;
-        static Sprite circle;
 
-        /// <summary>A plain opaque pixel, for flat fills.</summary>
         public static Sprite White
         {
             get
@@ -33,16 +27,6 @@ namespace Tilevault.Game.UI
             }
         }
 
-        public static Sprite Circle
-        {
-            get
-            {
-                if (circle == null) circle = BuildCircle(64);
-                return circle;
-            }
-        }
-
-        /// <param name="radius">Corner radius in pixels of the generated texture.</param>
         public static Sprite RoundedRect(int radius)
         {
             if (RoundedCache.TryGetValue(radius, out Sprite cached)) return cached;
@@ -77,28 +61,6 @@ namespace Tilevault.Game.UI
             // One pixel of feathering, so edges are not stair-stepped on screen.
             float alpha = Mathf.Clamp01(radius - distance + 0.5f);
             return new Color32(255, 255, 255, (byte)(alpha * 255f));
-        }
-
-        static Sprite BuildCircle(int size)
-        {
-            var tex = NewTexture(size, size);
-            var pixels = new Color32[size * size];
-            float r = size * 0.5f;
-
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(r, r));
-                float alpha = Mathf.Clamp01(r - d);
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
-            }
-
-            tex.SetPixels32(pixels);
-            tex.Apply();
-
-            var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-            sprite.name = "circle";
-            return sprite;
         }
 
         static Texture2D NewTexture(int w, int h)

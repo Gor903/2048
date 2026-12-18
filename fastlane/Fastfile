@@ -1,0 +1,45 @@
+default_platform(:android)
+
+# Same location as scripts/artifacts.py and ReleaseSettings.ArtifactsDirectory.
+ARTIFACTS = ENV.fetch("TILEVAULT_ARTIFACTS") { File.expand_path("~/Desktop/games/game-artifacts/2048") }
+BUILDS = File.join(ARTIFACTS, "builds")
+AAB_PATH = File.join(BUILDS, "tilevault.aab")
+
+def latest_symbols
+  Dir.glob(File.join(BUILDS, "tilevault-*-IL2CPP.symbols.zip")).max_by { |f| File.mtime(f) }
+end
+
+platform :android do
+  desc "Upload the already-built AAB to internal testing. Run ReleaseTool.CIBuild first."
+  lane :internal do
+    UI.user_error!("#{AAB_PATH} not found — run ReleaseTool.CIBuild first") unless File.exist?(AAB_PATH)
+
+    upload_to_play_store(
+      track: "internal",
+      aab: AAB_PATH,
+      mapping: latest_symbols,
+      release_status: "completed",
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Upload the already-built AAB to a configured closed testing track, as a draft"
+  lane :closed do
+    UI.user_error!("Set CLOSED_TRACK to the exact closed testing track name") unless ENV["CLOSED_TRACK"]
+    UI.user_error!("#{AAB_PATH} not found — run ReleaseTool.CIBuild first") unless File.exist?(AAB_PATH)
+
+    upload_to_play_store(
+      track: ENV["CLOSED_TRACK"],
+      aab: AAB_PATH,
+      mapping: latest_symbols,
+      release_status: "draft",
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end

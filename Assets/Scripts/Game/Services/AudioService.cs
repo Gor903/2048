@@ -2,12 +2,7 @@ using UnityEngine;
 
 namespace Tilevault.Game.Services
 {
-    /// <summary>
-    /// Sound effects are synthesised at startup rather than shipped as files —
-    /// a handful of short tones cost nothing in the bundle and need no licence
-    /// trail. Everything routes through <see cref="Enabled"/> so the Settings
-    /// toggle is the only thing that can silence the game.
-    /// </summary>
+    // Tones are synthesised at startup: nothing in the bundle and no licence trail.
     public sealed class AudioService
     {
         const int SampleRate = 44100;
@@ -16,7 +11,6 @@ namespace Tilevault.Game.Services
         readonly SaveService save;
 
         AudioClip move;
-        AudioClip spawn;
         AudioClip button;
         AudioClip win;
         AudioClip gameOver;
@@ -42,13 +36,12 @@ namespace Tilevault.Game.Services
         void Build()
         {
             move = Blip("move", 220f, 0.055f, 26f, 0.18f);
-            spawn = Blip("spawn", 440f, 0.05f, 30f, 0.12f);
             button = Blip("button", 330f, 0.045f, 32f, 0.16f);
 
             merges = new AudioClip[12];
             for (int i = 0; i < merges.Length; i++)
             {
-                // Rising through a pentatonic-ish ramp keeps a long merge chain musical.
+                // A rising ramp keeps a long merge chain musical.
                 float freq = 262f * Mathf.Pow(1.1225f, i);
                 merges[i] = Blip($"merge{i}", freq, 0.12f, 14f, 0.22f);
             }
@@ -57,7 +50,6 @@ namespace Tilevault.Game.Services
             gameOver = Arpeggio("over", new[] { 392f, 330f, 262f, 196f }, 0.14f, 0.2f);
         }
 
-        /// <summary>A decaying sine with a touch of second harmonic.</summary>
         static AudioClip Blip(string name, float frequency, float seconds, float decay, float gain)
         {
             int count = Mathf.CeilToInt(SampleRate * seconds);
@@ -103,7 +95,6 @@ namespace Tilevault.Game.Services
         }
 
         public void PlayMove() => Play(move, 0.7f);
-        public void PlaySpawn() => Play(spawn, 0.5f);
         public void PlayButton() => Play(button, 0.6f);
         public void PlayWin() => Play(win);
         public void PlayGameOver() => Play(gameOver);

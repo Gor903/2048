@@ -1,0 +1,2 @@
+json_key_file(File.expand_path("~/keystores/tilevault-play-publisher.json"))
+package_name("com.gor903.tilevault2048")

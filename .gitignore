@@ -60,8 +60,7 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 
-# Release artifacts and keystores — never committed
-Build/
+# Keystores never enter the repository
 *.keystore
 *.jks
 
@@ -73,3 +72,28 @@ Build/
 
 # Wrangler local cache, holds the resolved account id
 .wrangler/
+
+# Fastlane run artifacts — never the config itself
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# Docs, builds, store art and release records live in ~/Desktop/games/game-artifacts/2048
+/docs/
+/Publishing/
+/releases/
+/build/
+/[Bb]uild/
+fastlane/README.md
+
+# Agent skills are symlinks outside the repository
+/.claude/
+
+# CI scratch written by tools/ci_unity.sh
+/.logs/
+/.artifacts/
+
+# Signing material never enters the repository
+keystore.properties
+*-signing.env

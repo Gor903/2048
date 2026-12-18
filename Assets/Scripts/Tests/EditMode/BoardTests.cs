@@ -10,8 +10,6 @@ namespace Tilevault.Tests
             Assert.AreEqual(string.Join(" / ", expected), BoardLayout.Flat(board));
         }
 
-        // ---- sliding ----------------------------------------------------------
-
         [Test]
         public void Slide_CompactsTilesTowardTheEdge()
         {
@@ -73,8 +71,6 @@ namespace Tilevault.Tests
             Assert.AreEqual(0, r.ScoreGained);
             Assert.IsEmpty(r.Moves);
         }
-
-        // ---- merging ----------------------------------------------------------
 
         [Test]
         public void Merge_TwoEqualTiles_Double()
@@ -187,8 +183,6 @@ namespace Tilevault.Tests
             Assert.AreEqual(20, r.ScoreGained, "4 from the twos plus 16 from the eights.");
         }
 
-        // ---- stones -----------------------------------------------------------
-
         [Test]
         public void Stone_BlocksSlidingAndPreventsMergeAcrossIt()
         {
@@ -267,8 +261,6 @@ namespace Tilevault.Tests
             Assert.IsTrue(board[0, 0].IsEmpty);
         }
 
-        // ---- end conditions ---------------------------------------------------
-
         [Test]
         public void GameOver_WhenFullWithNoAdjacentPair()
         {
@@ -316,8 +308,6 @@ namespace Tilevault.Tests
 
             Assert.IsFalse(board.HasMoves(), "Two adjacent stones are not a pair.");
         }
-
-        // ---- sizes ------------------------------------------------------------
 
         [TestCase(3)]
         [TestCase(4)]

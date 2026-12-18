@@ -3,15 +3,12 @@ using System.Collections.Generic;
 
 namespace Tilevault.Core
 {
-    /// <summary>
-    /// The grid and the sliding rules. Mutates in place; <see cref="GameState"/>
-    /// owns scoring, spawning and undo on top of it.
-    /// </summary>
+    // The grid and the sliding rules; GameState owns scoring, spawning and undo on top of it.
     public sealed class Board
     {
         readonly Cell[] cells;
 
-        // Scratch buffers reused across moves so a swipe allocates nothing but its result.
+        // Reused across moves so a swipe allocates nothing but its result.
         readonly int[] srcX;
         readonly int[] srcY;
         readonly Cell[] lineIn;
@@ -32,25 +29,16 @@ namespace Tilevault.Core
 
         public Cell this[int x, int y]
         {
-            get
-            {
-                RequireInBounds(x, y);
-                return cells[y * Size + x];
-            }
-            set
-            {
-                RequireInBounds(x, y);
-                cells[y * Size + x] = value;
-            }
+            get => cells[IndexOf(x, y)];
+            set => cells[IndexOf(x, y)] = value;
         }
 
-        void RequireInBounds(int x, int y)
+        int IndexOf(int x, int y)
         {
             if (x < 0 || x >= Size || y < 0 || y >= Size)
                 throw new ArgumentOutOfRangeException($"({x},{y}) is outside a {Size}x{Size} board.");
+            return y * Size + x;
         }
-
-        // ---- snapshot support -------------------------------------------------
 
         public Cell[] ToArray() => (Cell[])cells.Clone();
 
@@ -62,92 +50,50 @@ namespace Tilevault.Core
             Array.Copy(source, cells, cells.Length);
         }
 
-        public void Clear()
-        {
-            for (int i = 0; i < cells.Length; i++)
-                cells[i] = Cell.Empty;
-        }
+        public void Clear() => Array.Clear(cells, 0, cells.Length);
 
-        // ---- queries ----------------------------------------------------------
+        public void CollectEmpty(List<GridPos> into) => Collect(into, c => c.IsEmpty);
 
-        public bool IsFull()
-        {
-            for (int i = 0; i < cells.Length; i++)
-                if (cells[i].IsEmpty) return false;
-            return true;
-        }
+        public void CollectTiles(List<GridPos> into) => Collect(into, c => c.IsTile);
 
-        public int CountEmpty()
-        {
-            int n = 0;
-            for (int i = 0; i < cells.Length; i++)
-                if (cells[i].IsEmpty) n++;
-            return n;
-        }
-
-        public void CollectEmpty(List<GridPos> into)
+        void Collect(List<GridPos> into, Predicate<Cell> match)
         {
             into.Clear();
             for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
-                if (this[x, y].IsEmpty)
-                    into.Add(new GridPos(x, y));
-        }
-
-        public void CollectTiles(List<GridPos> into)
-        {
-            into.Clear();
-            for (int y = 0; y < Size; y++)
-            for (int x = 0; x < Size; x++)
-                if (this[x, y].IsTile)
+                if (match(this[x, y]))
                     into.Add(new GridPos(x, y));
         }
 
         public int MaxTileValue()
         {
             int max = 0;
-            for (int i = 0; i < cells.Length; i++)
-                if (cells[i].IsTile && cells[i].Value > max)
-                    max = cells[i].Value;
+            foreach (Cell c in cells)
+                if (c.IsTile && c.Value > max)
+                    max = c.Value;
             return max;
         }
 
-        /// <summary>
-        /// Game-over test. A move exists when a cell is empty, or when two
-        /// orthogonally adjacent numbered tiles share a value. Stones occupy
-        /// space and never pair, so they can only ever remove options.
-        /// </summary>
+        // Stones occupy space and never pair, so they can only ever remove options.
         public bool HasMoves()
         {
-            for (int i = 0; i < cells.Length; i++)
-                if (cells[i].IsEmpty) return true;
+            foreach (Cell c in cells)
+                if (c.IsEmpty) return true;
 
             for (int y = 0; y < Size; y++)
             for (int x = 0; x < Size; x++)
             {
                 Cell c = this[x, y];
                 if (!c.IsTile) continue;
-                if (x + 1 < Size)
-                {
-                    Cell r = this[x + 1, y];
-                    if (r.IsTile && r.Value == c.Value) return true;
-                }
-                if (y + 1 < Size)
-                {
-                    Cell u = this[x, y + 1];
-                    if (u.IsTile && u.Value == c.Value) return true;
-                }
+                if (x + 1 < Size && SameTile(c, this[x + 1, y])) return true;
+                if (y + 1 < Size && SameTile(c, this[x, y + 1])) return true;
             }
             return false;
         }
 
-        // ---- the move ---------------------------------------------------------
+        static bool SameTile(Cell a, Cell b) => b.IsTile && a.Value == b.Value;
 
-        /// <summary>
-        /// Slide and merge toward <paramref name="direction"/>, mutating the board.
-        /// Does not spawn, score-keep or age stones — the caller does that only
-        /// when <see cref="MoveResult.Changed"/> is true.
-        /// </summary>
+        // Slides and merges only; spawning and stone ageing are the caller's, and only when Changed.
         public MoveResult Move(Direction direction)
         {
             var result = new MoveResult();
@@ -162,11 +108,7 @@ namespace Tilevault.Core
             return result;
         }
 
-        /// <summary>
-        /// Fills the scratch coordinates for one row or column, ordered from the
-        /// leading edge inward — the edge tiles travel toward comes first, so the
-        /// compaction below is direction-agnostic.
-        /// </summary>
+        // Orders each line from the edge tiles travel toward, so the compaction below ignores direction.
         void BuildLine(Direction direction, int line)
         {
             for (int i = 0; i < Size; i++)
@@ -199,46 +141,36 @@ namespace Tilevault.Core
 
                 if (c.IsStone)
                 {
-                    // Immovable: it keeps its own index, and nothing may slide past
-                    // it or merge across it.
+                    // Immovable: it keeps its index, and nothing slides past or merges across it.
                     lineOut[i] = c;
                     write = i + 1;
                     lastMerged = -1;
                     continue;
                 }
 
-                bool canMerge = write > 0
-                                && lineOut[write - 1].IsTile
-                                && lineOut[write - 1].Value == c.Value
-                                && write - 1 != lastMerged;
+                int target = write - 1;
+                bool canMerge = target >= 0 && target != lastMerged && SameTile(c, lineOut[target]);
 
                 if (canMerge)
                 {
                     int merged = c.Value * 2;
-                    lineOut[write - 1] = Cell.Tile(merged);
-                    lastMerged = write - 1;
+                    lineOut[target] = Cell.Tile(merged);
+                    lastMerged = target;
 
                     result.Changed = true;
                     result.ScoreGained += merged;
                     if (merged > result.HighestMerge) result.HighestMerge = merged;
-                    result.Moves.Add(new TileMove(
-                        srcX[i], srcY[i],
-                        srcX[write - 1], srcY[write - 1],
-                        c.Value, true, merged));
+                    result.Moves.Add(new TileMove(srcX[i], srcY[i], srcX[target], srcY[target], c.Value, true, merged));
+                    continue;
                 }
-                else
+
+                lineOut[write] = c;
+                if (write != i)
                 {
-                    lineOut[write] = c;
-                    if (write != i)
-                    {
-                        result.Changed = true;
-                        result.Moves.Add(new TileMove(
-                            srcX[i], srcY[i],
-                            srcX[write], srcY[write],
-                            c.Value, false, c.Value));
-                    }
-                    write++;
+                    result.Changed = true;
+                    result.Moves.Add(new TileMove(srcX[i], srcY[i], srcX[write], srcY[write], c.Value, false, c.Value));
                 }
+                write++;
             }
         }
 
@@ -248,12 +180,7 @@ namespace Tilevault.Core
                 this[srcX[i], srcY[i]] = lineOut[i];
         }
 
-        // ---- stones -----------------------------------------------------------
-
-        /// <summary>
-        /// Ages every stone by one move, removing those that reach zero. Called
-        /// once per <em>valid</em> move.
-        /// </summary>
+        // Called once per valid move; stones that reach zero crumble into empty cells.
         public void AgeStones(List<GridPos> removed)
         {
             for (int y = 0; y < Size; y++)

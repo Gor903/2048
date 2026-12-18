@@ -3,21 +3,14 @@ using UnityEngine;
 
 namespace Tilevault.Game.UI
 {
-    /// <summary>
-    /// A full-screen page. Screens are built once and then shown and hidden, so
-    /// navigation never costs an allocation or a layout rebuild.
-    /// </summary>
+    // Built once then shown and hidden, so navigation costs no allocation or layout rebuild.
     public abstract class UiScreen : MonoBehaviour
     {
         public RectTransform Root { get; private set; }
 
         bool initialised;
 
-        /// <summary>
-        /// Builds the screen once. Called from Awake at runtime and directly by
-        /// the editor capture pass, where Awake never fires — idempotent so
-        /// either path can run first.
-        /// </summary>
+        // Idempotent: Awake calls it at runtime, the capture pass calls it where Awake never fires.
         public void Initialise()
         {
             if (initialised) return;
@@ -30,7 +23,6 @@ namespace Tilevault.Game.UI
 
         void Awake() => Initialise();
 
-        /// <summary>Lays out the screen. Runs exactly once.</summary>
         protected abstract void BuildContent();
 
         public bool Visible => gameObject.activeSelf;
@@ -50,27 +42,18 @@ namespace Tilevault.Game.UI
         protected virtual void OnShow() { }
         protected virtual void OnHide() { }
 
-        /// <summary>Restyle after a theme change.</summary>
         public virtual void ApplyTheme() { }
 
-        /// <summary>
-        /// Handle the Android back button. Return true when the screen consumed
-        /// it; false lets the stack pop to the previous screen.
-        /// </summary>
+        // True when the screen consumed the back button; false lets the stack pop.
         public virtual bool OnBack() => false;
     }
 
-    /// <summary>
-    /// Navigation history. Nothing else may show or hide a screen, so the back
-    /// button always has one consistent story to follow.
-    /// </summary>
+    // Nothing else shows or hides a screen, so the back button always has one story to follow.
     public sealed class ScreenStack
     {
         readonly List<UiScreen> stack = new List<UiScreen>();
 
         public UiScreen Current => stack.Count > 0 ? stack[stack.Count - 1] : null;
-        public int Depth => stack.Count;
-
         public void Replace(UiScreen screen)
         {
             foreach (UiScreen s in stack) s.Hide();
@@ -86,7 +69,6 @@ namespace Tilevault.Game.UI
             screen.Show();
         }
 
-        /// <summary>Returns false when there is nothing left to pop to.</summary>
         public bool Pop()
         {
             if (stack.Count <= 1) return false;
