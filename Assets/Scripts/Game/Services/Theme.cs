@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Tilevault.Core;
 using Tilevault.Game.Localisation;
 using UnityEngine;
 
@@ -26,16 +27,17 @@ namespace Tilevault.Game.Services
         public Color TileTextDark;
         public Color TileTextLight;
 
-        public Color TileFillFor(int value)
-        {
-            int index = Mathf.RoundToInt(Mathf.Log(value, 2f)) - 1;
-            if (index < 0) index = 0;
-            if (index >= TileFills.Length) index = TileFills.Length - 1;
-            return TileFills[index];
-        }
+        // Catalog themes pick text per tile by contrast; the original four keep their hand-tuned rule.
+        public Color[] TileTexts;
+
+        public Color TileFillFor(int value) => TileFills[IndexOf(value)];
+
+        int IndexOf(int value) => Mathf.Clamp(Mathf.RoundToInt(Mathf.Log(value, 2f)) - 1, 0, TileFills.Length - 1);
 
         // The opening tiles are pale in every palette, so they take dark text.
-        public Color TileTextFor(int value) => value <= Core.GameConfig.RareSpawnValue ? TileTextDark : TileTextLight;
+        public Color TileTextFor(int value) =>
+            TileTexts != null ? TileTexts[IndexOf(value)]
+            : value <= GameConfig.RareSpawnValue ? TileTextDark : TileTextLight;
 
         static Color Hex(string hex)
         {
@@ -143,7 +145,74 @@ namespace Tilevault.Game.Services
             }
         };
 
-        public static readonly IReadOnlyList<Theme> All = new[] { Classic, Dark, Sunset, Forest };
+        // The shared catalog, unity/_shared/THEMES.md: same names and colours across every game.
+        public static readonly Theme MinimalLight = FromCatalog("minimal-light", Strings.Key.ThemeMinimalLight,
+            "#F7F7F5", new[] { "#141414" }, "#141414", "#141414");
+        public static readonly Theme MinimalDark = FromCatalog("minimal-dark", Strings.Key.ThemeMinimalDark,
+            "#0E0E10", new[] { "#F2F2F0" }, "#F2F2F0", "#F2F2F0");
+        public static readonly Theme Neon = FromCatalog("neon", Strings.Key.ThemeNeon,
+            "#05060F", new[] { "#19F0FF", "#FF2BD6", "#8B5CFF" }, "#FFFFFF", "#E8F0FF");
+        public static readonly Theme Deco = FromCatalog("deco", Strings.Key.ThemeDeco,
+            "#0C1412", new[] { "#D9B25F", "#F0E2B6", "#2E8B72" }, "#FFF6DC", "#F0E2B6");
+        public static readonly Theme Sumie = FromCatalog("sumie", Strings.Key.ThemeSumie,
+            "#F1EAD9", new[] { "#1B1B1B", "#4A4A4A", "#6B6B6B" }, "#D7381F", "#1B1B1B");
+        public static readonly Theme Ocean = FromCatalog("ocean", Strings.Key.ThemeOcean,
+            "#03161F", new[] { "#3DE8D0", "#5AB8FF", "#7A7CFF" }, "#FFD6A5", "#D6F5F2");
+        public static readonly Theme Bauhaus = FromCatalog("bauhaus", Strings.Key.ThemeBauhaus,
+            "#F2E9DC", new[] { "#D62828", "#1E40AF", "#111111" }, "#111111", "#111111");
+        public static readonly Theme Crt = FromCatalog("crt", Strings.Key.ThemeCrt,
+            "#020A04", new[] { "#4DFF7A", "#2BBF55", "#8CFFA8" }, "#FFB000", "#B8FFC9");
+        public static readonly Theme Ember = FromCatalog("ember", Strings.Key.ThemeEmber,
+            "#140604", new[] { "#FF7A1A", "#FFB02E", "#E8431F" }, "#FFF4D9", "#FFE4CC");
+
+        public static readonly IReadOnlyList<Theme> Catalog =
+            new[] { MinimalLight, MinimalDark, Neon, Deco, Sumie, Ocean, Bauhaus, Crt, Ember };
+
+        public static readonly IReadOnlyList<Theme> All = new[]
+            { Classic, Dark, Sunset, Forest, MinimalLight, MinimalDark, Neon, Deco, Sumie, Ocean, Bauhaus, Crt, Ember };
+
+        static Theme FromCatalog(string id, string nameKey, string background, string[] accents, string foreground,
+            string uiText)
+        {
+            Palette p = Palette.FromCatalog(background, accents, foreground, uiText);
+            var fills = new Color[Palette.TileSteps];
+            var texts = new Color[Palette.TileSteps];
+            for (int i = 0; i < fills.Length; i++)
+            {
+                fills[i] = ToColor(p.TileFills[i]);
+                texts[i] = ToColor(p.TileTexts[i]);
+            }
+
+            return new Theme
+            {
+                Id = id,
+                NameKey = nameKey,
+                UnlockedByDefault = true,
+                Background = ToColor(p.Background),
+                GridBackground = ToColor(p.Grid),
+                EmptyCell = ToColor(p.EmptyCell),
+                StoneColour = ToColor(p.Stone),
+                StoneText = ToColor(p.StoneText),
+                Accent = ToColor(p.Accent),
+                PanelBackground = ToColor(p.Panel),
+                ButtonFill = ToColor(p.ButtonFill),
+                ButtonText = ToColor(p.ButtonText),
+                HeadingText = ToColor(p.Heading),
+                TileFills = fills,
+                TileTexts = texts,
+                TileTextDark = texts[0],
+                TileTextLight = texts[texts.Length - 1],
+            };
+        }
+
+        static Color ToColor(Rgb c) => new Color(c.R, c.G, c.B, 1f);
+
+        static Rgb ToRgb(Color c) => new Rgb(c.r, c.g, c.b);
+
+        // Button text is tuned for the accent fill, so the theme card falls back to heading text when that reads better.
+        public Color CardText =>
+            Rgb.Contrast(ToRgb(GridBackground), ToRgb(ButtonText)) >= Rgb.Contrast(ToRgb(GridBackground), ToRgb(HeadingText))
+                ? ButtonText : HeadingText;
 
         public static Theme ById(string id)
         {
