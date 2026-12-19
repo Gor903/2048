@@ -110,7 +110,7 @@ release() {
   local aab="$PROJECT_ROOT/Build/tilevault.aab"
   if [ ! -f "$aab" ]; then
     fail "no bundle produced"
-    grep -E "error CS|Exception|BUILD|Build FAILED|Unable to sign" "$LOG_DIR/build-release.log" | tail -40
+    grep -E "error CS|Exception|BUILD|Build FAILED|Unable to sign|^  - " "$LOG_DIR/build-release.log" | tail -40
     return 1
   fi
   say "built $(basename "$aab"), $(stat -c %s "$aab") bytes"
