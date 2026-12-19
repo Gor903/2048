@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Tilevault.Game.Services;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -172,8 +173,7 @@ namespace Tilevault.Editor
 
             // Test IDs in a store build would serve no paid ads and break AdMob policy.
             if (!AdIdsBuildStep.HasLiveIds)
-                problems.Add($"AdMob IDs are not set: {AdIdsBuildStep.AppIdVar}, {AdIdsBuildStep.BannerIdVar} " +
-                             $"and {AdIdsBuildStep.RewardedIdVar} must all be in the environment.");
+                problems.Add($"AdMob IDs are not set: {string.Join(", ", AdSettings.RequiredVars)} must all be in the environment.");
 
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).ToArray();
             if (scenes.Length != 1)

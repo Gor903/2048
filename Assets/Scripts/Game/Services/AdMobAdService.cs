@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Common;
 using GoogleMobileAds.Ump.Api;
@@ -6,13 +7,14 @@ using UnityEngine;
 
 namespace Tilevault.Game.Services
 {
-    // AdMob behind the seam: a bottom banner on every screen plus rewarded ads, both held until UMP allows ad requests.
+    // AdMob behind the seam: a bottom banner on every screen plus one rewarded unit per placement, all held until UMP allows ad requests.
     public sealed class AdMobAdService : IAdService
     {
         readonly AdSettings settings = AdSettings.Load();
+        readonly Dictionary<RewardedPlacement, RewardedAd> rewarded = new Dictionary<RewardedPlacement, RewardedAd>();
+        readonly HashSet<RewardedPlacement> loadingRewarded = new HashSet<RewardedPlacement>();
         BannerView banner;
-        RewardedAd rewarded;
-        bool started, loadingRewarded;
+        bool started;
 
         public float BannerHeightPixels { get; private set; }
         public event Action BannerHeightChanged;
@@ -50,7 +52,8 @@ namespace Tilevault.Game.Services
             MobileAds.Initialize(_ => OnMain(() =>
             {
                 LoadBanner();
-                LoadRewarded();
+                foreach (RewardedPlacement placement in Enum.GetValues(typeof(RewardedPlacement)))
+                    LoadRewarded(placement);
             }));
         }
 
@@ -71,29 +74,34 @@ namespace Tilevault.Game.Services
             BannerHeightChanged?.Invoke();
         }
 
-        void LoadRewarded()
+        void LoadRewarded(RewardedPlacement placement)
         {
-            if (!started || loadingRewarded || rewarded != null) return;
-            loadingRewarded = true;
-            RewardedAd.Load(settings.Rewarded, new AdRequest(), (ad, error) => OnMain(() =>
+            if (!started || loadingRewarded.Contains(placement) || rewarded.ContainsKey(placement)) return;
+            loadingRewarded.Add(placement);
+            RewardedAd.Load(settings.RewardedId(placement), new AdRequest(), (ad, error) => OnMain(() =>
             {
-                loadingRewarded = false;
-                if (error != null) Debug.LogWarning($"Rewarded ad failed to load: {error.GetMessage()}");
-                rewarded = ad;
+                loadingRewarded.Remove(placement);
+                if (error != null) Debug.LogWarning($"Rewarded ad for {placement} failed to load: {error.GetMessage()}");
+                if (ad != null) rewarded[placement] = ad;
             }));
         }
 
         public void ShowRewarded(RewardedPlacement placement, Action<bool> onReward)
         {
-            if (rewarded == null || !rewarded.CanShowAd())
+            if (!rewarded.TryGetValue(placement, out RewardedAd ad) || !ad.CanShowAd())
             {
-                LoadRewarded();
+                // An expired ad can no longer show, so it is dropped and a fresh one requested.
+                if (ad != null)
+                {
+                    rewarded.Remove(placement);
+                    ad.Destroy();
+                }
+                LoadRewarded(placement);
                 onReward?.Invoke(false);
                 return;
             }
 
-            RewardedAd ad = rewarded;
-            rewarded = null;
+            rewarded.Remove(placement);
             bool earned = false, finished = false;
 
             // Close and fail can both arrive for one ad, and the reward lands before either.
@@ -103,7 +111,7 @@ namespace Tilevault.Game.Services
                 finished = true;
                 ad.Destroy();
                 onReward?.Invoke(earned);
-                LoadRewarded();
+                LoadRewarded(placement);
             }
 
             ad.OnAdFullScreenContentClosed += () => OnMain(Finish);
