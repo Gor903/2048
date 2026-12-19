@@ -106,11 +106,19 @@ release() {
   cp "$TILEVAULT_KEYSTORE" "$ks" && chmod 600 "$ks" || { fail "could not copy the upload key"; return 1; }
   export TILEVAULT_KEYSTORE="$ks"
 
-  unity apply-release -executeMethod Tilevault.Editor.ReleaseTool.CIApply || { fail "applying the release settings failed"; return 1; }
-  unity build-release -executeMethod Tilevault.Editor.ReleaseTool.CIBuild
+  # -buildTarget Android compiles GMA's #if UNITY_ANDROID editor steps; without it they are skipped silently.
+  unity apply-release -buildTarget Android -executeMethod Tilevault.Editor.ReleaseTool.CIApply || { fail "applying the release settings failed"; return 1; }
+  unity resolve-android -buildTarget Android -executeMethod Tilevault.Editor.AndroidAdsDependencies.CIResolve || {
+    fail "Android dependency resolution failed"
+    grep -E "RESOLVE|\[GoogleMobileAds\]|Exception" "$LOG_DIR/resolve-android.log" | tail -20
+    return 1
+  }
+  unity build-release -buildTarget Android -executeMethod Tilevault.Editor.ReleaseTool.CIBuild
+  local build_status=$?
+  grep -E "\[Tilevault\] (PREFLIGHT|BUNDLE CHECK|RESOLVE|Build)|BUILD REFUSED|Manifest processor triggered|Android Gradle Build Pre-Processor" "$LOG_DIR/build-release.log"
   local aab="$PROJECT_ROOT/Build/tilevault.aab"
-  if [ ! -f "$aab" ]; then
-    fail "no bundle produced"
+  if [ "$build_status" -ne 0 ] || [ ! -f "$aab" ]; then
+    fail "no valid bundle produced (unity exit $build_status)"
     grep -E "error CS|Exception|BUILD|Build FAILED|Unable to sign|^  - " "$LOG_DIR/build-release.log" | tail -40
     return 1
   fi

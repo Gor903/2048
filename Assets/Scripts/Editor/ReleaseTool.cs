@@ -175,6 +175,8 @@ namespace Tilevault.Editor
             if (!AdIdsBuildStep.HasLiveIds)
                 problems.Add($"AdMob IDs are not set: {string.Join(", ", AdSettings.RequiredVars)} must all be in the environment.");
 
+            problems.AddRange(VerifyAdsBuildSteps());
+
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).ToArray();
             if (scenes.Length != 1)
                 problems.Add($"Build list holds {scenes.Length} enabled scenes, expected exactly 1.");
@@ -194,6 +196,27 @@ namespace Tilevault.Editor
                              $"expected '{ReleaseSettings.VersionName}'.");
 
             return problems;
+        }
+
+        // GMA's manifest and gradle steps are #if UNITY_ANDROID, so an editor launched for another target skips them silently.
+        static IEnumerable<string> VerifyAdsBuildSteps()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+                yield return $"Editor scripts are compiled for {EditorUserBuildSettings.activeBuildTarget}; " +
+                             "launch Unity with -buildTarget Android.";
+
+            if (Type.GetType("GoogleMobileAds.Editor.ManifestProcessor, GoogleMobileAds.Editor") == null)
+                yield return "GMA Android build steps are not compiled; the bundle would ship without the ads app id.";
+
+            if (!File.Exists(AndroidAdsDependencies.MainTemplatePath))
+                yield return $"{AndroidAdsDependencies.MainTemplatePath} is missing; the ads libraries would not be in the bundle.";
+            else
+            {
+                List<string> missing = AndroidAdsDependencies.MissingArtifacts(
+                    File.ReadAllText(AndroidAdsDependencies.MainTemplatePath));
+                if (missing.Count > 0)
+                    yield return $"{AndroidAdsDependencies.MainTemplatePath} lacks {string.Join(", ", missing)}.";
+            }
         }
 
         static IEnumerable<string> VerifyIcons(UnityEditor.Build.NamedBuildTarget target)
@@ -286,7 +309,26 @@ namespace Tilevault.Editor
             if (ok && File.Exists(output))
                 Debug.Log($"[Tilevault] Artifact on disk: {new FileInfo(output).Length} bytes");
 
-            return ok;
+            return ok && CheckBundle(output);
+        }
+
+        // A bundle that builds without ads is the failure this guards; the name keeps it from being uploaded.
+        static bool CheckBundle(string output)
+        {
+            List<string> problems = AabCheck.Problems(output);
+            if (problems.Count == 0)
+            {
+                Debug.Log("[Tilevault] BUNDLE CHECK OK");
+                return true;
+            }
+
+            foreach (string p in problems) Debug.LogError($"[Tilevault] BUNDLE CHECK: {p}");
+
+            string failed = Path.Combine(Path.GetDirectoryName(output),
+                Path.GetFileNameWithoutExtension(output) + "-FAILED-CHECK.aab");
+            if (File.Exists(failed)) File.Delete(failed);
+            if (File.Exists(output)) File.Move(output, failed);
+            return false;
         }
 
         // Credentials come only from the environment; an unsigned build is named so nobody mistakes it.
