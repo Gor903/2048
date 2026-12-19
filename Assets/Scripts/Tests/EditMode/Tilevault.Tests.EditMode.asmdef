@@ -4,6 +4,7 @@
     "references": [
         "Tilevault.Core",
         "Tilevault.Game",
+        "Tilevault.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
