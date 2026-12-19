@@ -106,6 +106,7 @@ release() {
   cp "$TILEVAULT_KEYSTORE" "$ks" && chmod 600 "$ks" || { fail "could not copy the upload key"; return 1; }
   export TILEVAULT_KEYSTORE="$ks"
 
+  unity apply-release -executeMethod Tilevault.Editor.ReleaseTool.CIApply || { fail "applying the release settings failed"; return 1; }
   unity build-release -executeMethod Tilevault.Editor.ReleaseTool.CIBuild
   local aab="$PROJECT_ROOT/Build/tilevault.aab"
   if [ ! -f "$aab" ]; then
