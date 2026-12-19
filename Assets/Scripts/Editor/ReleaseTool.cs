@@ -315,7 +315,10 @@ namespace Tilevault.Editor
         // A bundle that builds without ads is the failure this guards; the name keeps it from being uploaded.
         static bool CheckBundle(string output)
         {
-            List<string> problems = AabCheck.Problems(output);
+            List<string> problems;
+            // An unreadable bundle must fail closed, or the CI upload step keeps it.
+            try { problems = AabCheck.Problems(output); }
+            catch (Exception e) { problems = new List<string> { $"bundle could not be read: {e.GetType().Name}" }; }
             if (problems.Count == 0)
             {
                 Debug.Log("[Tilevault] BUNDLE CHECK OK");
