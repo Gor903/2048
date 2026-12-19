@@ -11,10 +11,6 @@ namespace Tilevault.Editor
     // Ad network IDs never enter the repo: each build writes them from env vars into gitignored assets.
     public sealed class AdIdsBuildStep : IPreprocessBuildWithReport
     {
-        public const string AppIdVar = "TILEVAULT_ADMOB_APP_ID";
-        public const string BannerIdVar = "TILEVAULT_ADMOB_BANNER_ID";
-        public const string RewardedIdVar = "TILEVAULT_ADMOB_REWARDED_ID";
-
         const string IdsPath = "Assets/Resources/" + AdSettings.ResourceName + ".json";
         const string PluginSettingsPath = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
         const string PluginSettingsType = "GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor";
@@ -23,22 +19,18 @@ namespace Tilevault.Editor
         // Before the plugin's manifest step (order 0), which reads the app ID written here.
         public int callbackOrder => -10;
 
-        public static bool HasLiveIds => Env(AppIdVar) != null && Env(BannerIdVar) != null && Env(RewardedIdVar) != null;
+        public static bool HasLiveIds => AdSettings.HasLiveIds(Environment.GetEnvironmentVariable);
 
         public void OnPreprocessBuild(BuildReport report) => Write();
 
         public static void Write()
         {
-            var ids = new AdSettings
-            {
-                Banner = Env(BannerIdVar) ?? AdSettings.TestBannerId,
-                Rewarded = Env(RewardedIdVar) ?? AdSettings.TestRewardedId,
-            };
+            AdSettings ids = AdSettings.FromEnvironment(Environment.GetEnvironmentVariable);
             Directory.CreateDirectory(Path.GetDirectoryName(IdsPath));
             File.WriteAllText(IdsPath, JsonUtility.ToJson(ids));
             AssetDatabase.ImportAsset(IdsPath);
 
-            SetPluginAppId(Env(AppIdVar) ?? AdSettings.TestAppId);
+            SetPluginAppId(AdSettings.AppIdFrom(Environment.GetEnvironmentVariable));
         }
 
         // The plugin's settings class is internal, so its one field is set through serialization.
@@ -59,8 +51,5 @@ namespace Tilevault.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }
-
-        static string Env(string name) =>
-            Environment.GetEnvironmentVariable(name) is string value && value.Trim().Length > 0 ? value.Trim() : null;
     }
 }
