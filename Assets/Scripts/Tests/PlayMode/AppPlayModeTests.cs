@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Tilevault.Core;
 using Tilevault.Game;
@@ -79,6 +80,16 @@ namespace Tilevault.Tests.PlayMode
 
             Assert.IsNotNull(app.SafeRoot);
             Assert.IsInstanceOf<HomeScreen>(app.Stack.Current);
+        }
+
+        [UnityTest]
+        public IEnumerator App_HasExactlyOneEnabledAudioListener()
+        {
+            yield return null;
+
+            AudioListener[] listeners = Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude);
+            int enabled = listeners.Count(l => l.isActiveAndEnabled);
+            Assert.AreEqual(1, enabled, "Without exactly one listener the game is silent.");
         }
 
         [UnityTest]

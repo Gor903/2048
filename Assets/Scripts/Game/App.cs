@@ -115,7 +115,8 @@ namespace Tilevault.Game
 
         void BuildCamera()
         {
-            var go = new GameObject("Camera", typeof(Camera));
+            // Unity plays no sound without exactly one AudioListener in the scene.
+            var go = new GameObject("Camera", typeof(Camera), typeof(AudioListener));
             go.transform.SetParent(transform, false);
             cam = go.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
