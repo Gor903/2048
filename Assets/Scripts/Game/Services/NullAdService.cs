@@ -14,6 +14,14 @@ namespace Tilevault.Game.Services
             remove { }
         }
 
+        public bool PrivacyOptionsRequired => false;
+
+        public event Action PrivacyOptionsRequiredChanged
+        {
+            add { }
+            remove { }
+        }
+
         public void Init() { }
 
         public void ShowRewarded(RewardedPlacement placement, Action<bool> onReward) => onReward?.Invoke(false);

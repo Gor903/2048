@@ -31,6 +31,9 @@ namespace Tilevault.Game.Screens
         GameObject pauseOverlay, overOverlay, winOverlay;
         Text overTitle, overScore, overBest;
         Text winTitle;
+        Text pauseTitle;
+        readonly List<Image> overlayPanels = new List<Image>();
+        readonly List<UiButton> panelButtons = new List<UiButton>();
 
         Text hint;
 
@@ -166,6 +169,7 @@ namespace Tilevault.Game.Screens
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(680, panelHeight);
 
+            overlayPanels.Add(panel);
             shade.gameObject.SetActive(false);
             return shade;
         }
@@ -185,7 +189,7 @@ namespace Tilevault.Game.Screens
         GameObject BuildPauseOverlay(Theme theme)
         {
             RectTransform shade = OverlayShade("PauseOverlay", out Image panel, 540);
-            UIFactory.TopLabel(panel.transform, Strings.Get(Strings.Key.Paused), 56, theme.HeadingText, 36, 80, "Title");
+            pauseTitle = UIFactory.TopLabel(panel.transform, Strings.Get(Strings.Key.Paused), 56, theme.HeadingText, 36, 80, "Title");
 
             Transform buttons = ButtonColumn(panel.transform, 370);
             PanelButton(buttons, Strings.Key.Resume, () => SetPaused(false));
@@ -236,6 +240,7 @@ namespace Tilevault.Game.Screens
                     onClick();
                 }, 34, 14);
             UIFactory.SizedAs(button.GameObject, 100);
+            panelButtons.Add(button);
             return button;
         }
 
@@ -583,6 +588,12 @@ namespace Tilevault.Game.Screens
         {
             Theme theme = App.I.Theme;
             if (board != null) board.SetTheme(theme);
+
+            foreach (UiButton b in new[] { undo, delete, shuffle, pause })
+                b.Tint(theme.ButtonFill, theme.ButtonText);
+            foreach (Image panel in overlayPanels) panel.color = theme.PanelBackground;
+            foreach (UiButton b in panelButtons) b.Tint(theme.ButtonFill, theme.ButtonText);
+            if (pauseTitle != null) pauseTitle.color = theme.HeadingText;
 
             scoreBox.color = theme.GridBackground;
             bestBox.color = theme.GridBackground;

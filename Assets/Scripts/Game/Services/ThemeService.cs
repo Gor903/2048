@@ -13,6 +13,8 @@ namespace Tilevault.Game.Services
         {
             this.save = save;
             Current = Theme.ById(save.Data.themeId);
+            // A theme already in use is never taken away.
+            if (!IsUnlocked(Current)) save.UnlockTheme(Current.Id);
         }
 
         public bool IsUnlocked(Theme theme) => theme.UnlockedByDefault || save.IsThemeUnlocked(theme.Id);

@@ -64,7 +64,7 @@ namespace Tilevault.Game.Screens
             play = AddButton(column.transform, Strings.Get(Strings.Key.Play), 120, 44, () =>
             {
                 app.Audio.PlayButton();
-                if (app.Save.Data.hasSavedGame) app.ResumeSavedGame();
+                if (app.Save.Data.CanResumePreferred) app.ResumeSavedGame();
                 else app.StartGame(app.Save.Data.preferredSize, (GameMode)app.Save.Data.preferredMode);
             });
 
@@ -111,7 +111,7 @@ namespace Tilevault.Game.Screens
 
             modeButton.Text = $"{Strings.Get(Strings.Key.Mode)}: {Strings.ModeName(gameMode)} {Strings.SizeLabel(size)}";
 
-            play.Text = app.Save.Data.hasSavedGame
+            play.Text = app.Save.Data.CanResumePreferred
                 ? Strings.Get(Strings.Key.Resume)
                 : Strings.Get(Strings.Key.Play);
 

@@ -1,8 +1,10 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Tilevault.Core;
 using Tilevault.Game;
+using Tilevault.Game.Localisation;
 using Tilevault.Game.Presentation;
 using Tilevault.Game.Screens;
 using Tilevault.Game.Services;
@@ -36,6 +38,7 @@ namespace Tilevault.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            App.AdServiceOverride = null;
             if (app != null) Object.Destroy(app.gameObject);
             yield return null;
             WipeSave();
@@ -79,6 +82,16 @@ namespace Tilevault.Tests.PlayMode
 
             Assert.IsNotNull(app.SafeRoot);
             Assert.IsInstanceOf<HomeScreen>(app.Stack.Current);
+        }
+
+        [UnityTest]
+        public IEnumerator App_HasExactlyOneEnabledAudioListener()
+        {
+            yield return null;
+
+            AudioListener[] listeners = Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude);
+            int enabled = listeners.Count(l => l.isActiveAndEnabled);
+            Assert.AreEqual(1, enabled, "Without exactly one listener the game is silent.");
         }
 
         [UnityTest]
@@ -222,6 +235,35 @@ namespace Tilevault.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PlayButton_StartsPreferredModeInsteadOfResumingAnotherMode()
+        {
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+
+            foreach (Direction d in new[] { Direction.Left, Direction.Up, Direction.Right, Direction.Down })
+            {
+                Input.Simulate(d);
+                yield return new WaitForSeconds(BoardView.MoveDuration + 0.25f);
+                if (Screen.Game.MovesMade > 0) break;
+            }
+
+            Screen.PersistIfPlaying();
+            Assert.IsTrue(app.Save.Data.hasSavedGame, "Nothing was saved to resume.");
+
+            app.GoHome();
+            app.Save.Data.preferredMode = (int)GameMode.Stones;
+            yield return null;
+
+            Transform play = app.GetComponentInChildren<HomeScreen>(true).transform.Find("Menu/Button_" + Strings.Get(Strings.Key.Play));
+            Assert.IsNotNull(play, "Play button not found.");
+            play.GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual(GameMode.Stones, Screen.Game.Mode, "Play resumed the saved game of another mode.");
+            Assert.AreEqual(0, Screen.Game.MovesMade, "A fresh game was expected.");
+        }
+
+        [UnityTest]
         public IEnumerator SettingsSurviveARestart()
         {
             app.Audio.Enabled = false;
@@ -271,6 +313,89 @@ namespace Tilevault.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ChangingTheme_RecoloursPauseControlAndOverlays()
+        {
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+
+            app.Themes.Select(Theme.Dark);
+            yield return null;
+
+            Transform root = Screen.transform;
+            Transform pause = root.Find("Controls/Button_" + Strings.Get(Strings.Key.Pause));
+            Assert.IsNotNull(pause, "Pause button not found.");
+            Assert.AreEqual(Theme.Dark.ButtonFill, pause.GetComponent<Image>().color, "pause fill");
+            Assert.AreEqual(Theme.Dark.ButtonText, pause.GetComponentInChildren<Text>(true).color, "pause text");
+
+            foreach (string overlay in new[] { "PauseOverlay", "GameOverOverlay", "WinOverlay" })
+            {
+                Transform panel = root.Find(overlay + "/Panel");
+                Assert.IsNotNull(panel, overlay + " panel not found.");
+                Assert.AreEqual(Theme.Dark.PanelBackground, panel.GetComponent<Image>().color, overlay + " panel");
+                Assert.AreEqual(Theme.Dark.HeadingText, panel.Find("Title").GetComponent<Text>().color, overlay + " title");
+
+                Transform buttons = panel.Find("Buttons");
+                Assert.Greater(buttons.childCount, 0, overlay + " has no buttons.");
+                foreach (Transform button in buttons)
+                {
+                    Assert.AreEqual(Theme.Dark.ButtonFill, button.GetComponent<Image>().color, $"{overlay} {button.name} fill");
+                    Assert.AreEqual(Theme.Dark.ButtonText, button.GetComponentInChildren<Text>(true).color, $"{overlay} {button.name} text");
+                }
+            }
+        }
+
+        // Scripted consent scope: the real service only reports it on a device.
+        sealed class FakeAdService : IAdService
+        {
+            public float BannerHeightPixels => 0;
+            public bool PrivacyOptionsRequired { get; private set; }
+            public event System.Action BannerHeightChanged { add { } remove { } }
+            public event System.Action PrivacyOptionsRequiredChanged;
+
+            public void Set(bool required)
+            {
+                PrivacyOptionsRequired = required;
+                PrivacyOptionsRequiredChanged?.Invoke();
+            }
+
+            public void Init() { }
+            public void ShowRewarded(RewardedPlacement placement, System.Action<bool> onReward) => onReward?.Invoke(false);
+            public void ShowPrivacyOptions() { }
+        }
+
+        GameObject PrivacyRow => app.GetComponentsInChildren<SettingsScreen>(true)[0].transform.Find("Options/Privacy")?.gameObject;
+
+        [UnityTest]
+        public IEnumerator PrivacyRow_FollowsConsentScope()
+        {
+            Object.Destroy(app.gameObject);
+            yield return null;
+
+            var fake = new FakeAdService();
+            App.AdServiceOverride = () => fake;
+            app = NewApp();
+            yield return null;
+
+            Assert.IsNotNull(PrivacyRow, "Privacy row was not built.");
+            Assert.IsFalse(PrivacyRow.activeSelf, "Hidden until consent applies.");
+
+            fake.Set(true);
+            Assert.IsTrue(PrivacyRow.activeSelf, "Shown once the privacy form is required.");
+
+            fake.Set(false);
+            Assert.IsFalse(PrivacyRow.activeSelf, "Hidden again when it stops being required.");
+        }
+
+        [UnityTest]
+        public IEnumerator PrivacyRow_HiddenWithoutAdSdk()
+        {
+            yield return null;
+
+            Assert.IsNotNull(PrivacyRow, "Privacy row was not built.");
+            Assert.IsFalse(PrivacyRow.activeSelf);
+        }
+
+        [UnityTest]
         public IEnumerator LockedThemesCannotBeSelected()
         {
             yield return null;
@@ -278,6 +403,25 @@ namespace Tilevault.Tests.PlayMode
             Assert.IsFalse(app.Themes.IsUnlocked(Theme.Sunset));
             Assert.IsFalse(app.Themes.Select(Theme.Sunset), "A locked theme must refuse selection.");
             Assert.AreEqual("classic", app.Theme.Id);
+
+            Assert.IsFalse(app.Themes.IsUnlocked(Theme.Neon));
+            Assert.IsFalse(app.Themes.Select(Theme.Neon), "A locked catalog theme must refuse selection.");
+            Assert.AreEqual("classic", app.Theme.Id);
+        }
+
+        [UnityTest]
+        public IEnumerator ThemeInUse_StaysUnlockedAfterItBecomesLocked()
+        {
+            Object.Destroy(app.gameObject);
+            yield return null;
+
+            File.WriteAllText(SavePath, JsonUtility.ToJson(new SaveData { themeId = "neon" }));
+            app = NewApp();
+            yield return null;
+
+            Assert.AreEqual("neon", app.Theme.Id);
+            Assert.IsTrue(app.Themes.IsUnlocked(Theme.Neon), "A theme in use must stay unlocked.");
+            Assert.IsFalse(app.Themes.IsUnlocked(Theme.Ocean), "Other locked themes must stay locked.");
         }
 
         [UnityTest]

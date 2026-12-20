@@ -10,12 +10,28 @@ namespace Tilevault.Tests
     {
         static readonly Theme[] Catalog = Theme.Catalog.ToArray();
 
+        static readonly string[] FreeIds = Theme.FreeThemeIds;
+
         static float Contrast(Color a, Color b) => Rgb.Contrast(new Rgb(a.r, a.g, a.b), new Rgb(b.r, b.g, b.b));
 
         [Test]
         public void EveryThemeHasAUniqueId()
         {
             Assert.AreEqual(Theme.All.Count, Theme.All.Select(t => t.Id).Distinct().Count());
+        }
+
+        [Test]
+        public void OnlyTheBaseFourAreFree()
+        {
+            var expected = new[] { "classic", "dark", "minimal-light", "minimal-dark" };
+            var free = Theme.All.Where(t => t.UnlockedByDefault).Select(t => t.Id);
+            CollectionAssert.AreEquivalent(expected, free);
+        }
+
+        [Test]
+        public void FreeThemeIds_AllExist([ValueSource(nameof(FreeIds))] string id)
+        {
+            Assert.AreEqual(id, Theme.ById(id).Id);
         }
 
         [Test]

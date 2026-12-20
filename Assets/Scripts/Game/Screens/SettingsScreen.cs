@@ -14,6 +14,7 @@ namespace Tilevault.Game.Screens
         UiButton privacy;
         UiButton reset;
         UiButton back;
+        IAdService ads;
 
         protected override void BuildContent()
         {
@@ -30,14 +31,14 @@ namespace Tilevault.Game.Screens
             columnRect.anchoredPosition = new Vector2(0, -200);
             columnRect.sizeDelta = new Vector2(0, 560);
 
-            sound = Option(column.transform, () =>
+            sound = Option(column.transform, "Sound", () =>
             {
                 app.Audio.Enabled = !app.Audio.Enabled;
                 app.Audio.PlayButton();
                 Refresh();
             });
 
-            vibration = Option(column.transform, () =>
+            vibration = Option(column.transform, "Vibration", () =>
             {
                 app.Haptics.Enabled = !app.Haptics.Enabled;
                 if (app.Haptics.Enabled) app.Haptics.Medium();
@@ -45,13 +46,13 @@ namespace Tilevault.Game.Screens
                 Refresh();
             });
 
-            privacy = Option(column.transform, () =>
+            privacy = Option(column.transform, "Privacy", () =>
             {
                 app.Audio.PlayButton();
                 app.Ads.ShowPrivacyOptions();
             });
 
-            reset = Option(column.transform, () =>
+            reset = Option(column.transform, "Reset", () =>
             {
                 app.Audio.PlayButton();
                 Dialog.Confirm(app.OverlayRoot, app.Theme,
@@ -67,6 +68,9 @@ namespace Tilevault.Game.Screens
                     });
             });
 
+            ads = app.Ads;
+            ads.PrivacyOptionsRequiredChanged += Refresh;
+
             back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
             {
                 App.I.Audio.PlayButton();
@@ -74,10 +78,15 @@ namespace Tilevault.Game.Screens
             });
         }
 
-        UiButton Option(Transform parent, System.Action onClick)
+        void OnDestroy()
+        {
+            if (ads != null) ads.PrivacyOptionsRequiredChanged -= Refresh;
+        }
+
+        UiButton Option(Transform parent, string name, System.Action onClick)
         {
             UiButton button = UIFactory.Button(parent, "", App.I.Theme.ButtonFill,
-                App.I.Theme.ButtonText, onClick, 34, 14);
+                App.I.Theme.ButtonText, onClick, 34, 14, name);
             UIFactory.SizedAs(button.GameObject, 104);
             return button;
         }
@@ -94,6 +103,7 @@ namespace Tilevault.Game.Screens
             vibration.Text = $"{Strings.Get(Strings.Key.Vibration)}: {(app.Haptics.Enabled ? on : off)}";
             privacy.Text = Strings.Get(Strings.Key.PrivacySettings);
             reset.Text = Strings.Get(Strings.Key.ResetProgress);
+            privacy.GameObject.SetActive(app.Ads.PrivacyOptionsRequired);
 
             Theme theme = app.Theme;
             Color dim = UIFactory.Dimmed(theme.ButtonFill);
