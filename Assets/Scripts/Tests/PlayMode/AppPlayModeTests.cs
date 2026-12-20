@@ -38,6 +38,7 @@ namespace Tilevault.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            App.AdServiceOverride = null;
             if (app != null) Object.Destroy(app.gameObject);
             yield return null;
             WipeSave();
@@ -312,6 +313,57 @@ namespace Tilevault.Tests.PlayMode
                     Assert.AreEqual(Theme.Dark.ButtonText, button.GetComponentInChildren<Text>(true).color, $"{overlay} {button.name} text");
                 }
             }
+        }
+
+        // Scripted consent scope: the real service only reports it on a device.
+        sealed class FakeAdService : IAdService
+        {
+            public float BannerHeightPixels => 0;
+            public bool PrivacyOptionsRequired { get; private set; }
+            public event System.Action BannerHeightChanged { add { } remove { } }
+            public event System.Action PrivacyOptionsRequiredChanged;
+
+            public void Set(bool required)
+            {
+                PrivacyOptionsRequired = required;
+                PrivacyOptionsRequiredChanged?.Invoke();
+            }
+
+            public void Init() { }
+            public void ShowRewarded(RewardedPlacement placement, System.Action<bool> onReward) => onReward?.Invoke(false);
+            public void ShowPrivacyOptions() { }
+        }
+
+        GameObject PrivacyRow => app.GetComponentsInChildren<SettingsScreen>(true)[0].transform.Find("Options/Privacy")?.gameObject;
+
+        [UnityTest]
+        public IEnumerator PrivacyRow_FollowsConsentScope()
+        {
+            Object.Destroy(app.gameObject);
+            yield return null;
+
+            var fake = new FakeAdService();
+            App.AdServiceOverride = () => fake;
+            app = NewApp();
+            yield return null;
+
+            Assert.IsNotNull(PrivacyRow, "Privacy row was not built.");
+            Assert.IsFalse(PrivacyRow.activeSelf, "Hidden until consent applies.");
+
+            fake.Set(true);
+            Assert.IsTrue(PrivacyRow.activeSelf, "Shown once the privacy form is required.");
+
+            fake.Set(false);
+            Assert.IsFalse(PrivacyRow.activeSelf, "Hidden again when it stops being required.");
+        }
+
+        [UnityTest]
+        public IEnumerator PrivacyRow_HiddenWithoutAdSdk()
+        {
+            yield return null;
+
+            Assert.IsNotNull(PrivacyRow, "Privacy row was not built.");
+            Assert.IsFalse(PrivacyRow.activeSelf);
         }
 
         [UnityTest]
