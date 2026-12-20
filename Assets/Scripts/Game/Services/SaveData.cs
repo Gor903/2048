@@ -41,6 +41,10 @@ namespace Tilevault.Game.Services
         public int[] savedStoneTimers = Array.Empty<int>();
         public int[] savedCharges = Array.Empty<int>();
 
+        // A save of another mode or size would silently replace the game the player picked.
+        public bool CanResumePreferred =>
+            hasSavedGame && savedSize == preferredSize && savedMode == preferredMode;
+
         public static int SlotFor(int size, GameMode mode) => (size - GameConfig.MinSize) * GameConfig.ModeCount + (int)mode;
     }
 }

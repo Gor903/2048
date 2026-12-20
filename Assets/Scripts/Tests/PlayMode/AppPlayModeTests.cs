@@ -235,6 +235,35 @@ namespace Tilevault.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PlayButton_StartsPreferredModeInsteadOfResumingAnotherMode()
+        {
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+
+            foreach (Direction d in new[] { Direction.Left, Direction.Up, Direction.Right, Direction.Down })
+            {
+                Input.Simulate(d);
+                yield return new WaitForSeconds(BoardView.MoveDuration + 0.25f);
+                if (Screen.Game.MovesMade > 0) break;
+            }
+
+            Screen.PersistIfPlaying();
+            Assert.IsTrue(app.Save.Data.hasSavedGame, "Nothing was saved to resume.");
+
+            app.GoHome();
+            app.Save.Data.preferredMode = (int)GameMode.Stones;
+            yield return null;
+
+            Transform play = app.GetComponentInChildren<HomeScreen>(true).transform.Find("Menu/Button_" + Strings.Get(Strings.Key.Play));
+            Assert.IsNotNull(play, "Play button not found.");
+            play.GetComponent<Button>().onClick.Invoke();
+            yield return null;
+
+            Assert.AreEqual(GameMode.Stones, Screen.Game.Mode, "Play resumed the saved game of another mode.");
+            Assert.AreEqual(0, Screen.Game.MovesMade, "A fresh game was expected.");
+        }
+
+        [UnityTest]
         public IEnumerator SettingsSurviveARestart()
         {
             app.Audio.Enabled = false;
