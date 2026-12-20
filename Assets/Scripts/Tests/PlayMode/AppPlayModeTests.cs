@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using Tilevault.Core;
 using Tilevault.Game;
+using Tilevault.Game.Localisation;
 using Tilevault.Game.Presentation;
 using Tilevault.Game.Screens;
 using Tilevault.Game.Services;
@@ -279,6 +280,38 @@ namespace Tilevault.Tests.PlayMode
             yield return null;
 
             Assert.AreEqual("dark", app.Theme.Id, "Theme choice was not persisted.");
+        }
+
+        [UnityTest]
+        public IEnumerator ChangingTheme_RecoloursPauseControlAndOverlays()
+        {
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+
+            app.Themes.Select(Theme.Dark);
+            yield return null;
+
+            Transform root = Screen.transform;
+            Transform pause = root.Find("Controls/Button_" + Strings.Get(Strings.Key.Pause));
+            Assert.IsNotNull(pause, "Pause button not found.");
+            Assert.AreEqual(Theme.Dark.ButtonFill, pause.GetComponent<Image>().color, "pause fill");
+            Assert.AreEqual(Theme.Dark.ButtonText, pause.GetComponentInChildren<Text>(true).color, "pause text");
+
+            foreach (string overlay in new[] { "PauseOverlay", "GameOverOverlay", "WinOverlay" })
+            {
+                Transform panel = root.Find(overlay + "/Panel");
+                Assert.IsNotNull(panel, overlay + " panel not found.");
+                Assert.AreEqual(Theme.Dark.PanelBackground, panel.GetComponent<Image>().color, overlay + " panel");
+                Assert.AreEqual(Theme.Dark.HeadingText, panel.Find("Title").GetComponent<Text>().color, overlay + " title");
+
+                Transform buttons = panel.Find("Buttons");
+                Assert.Greater(buttons.childCount, 0, overlay + " has no buttons.");
+                foreach (Transform button in buttons)
+                {
+                    Assert.AreEqual(Theme.Dark.ButtonFill, button.GetComponent<Image>().color, $"{overlay} {button.name} fill");
+                    Assert.AreEqual(Theme.Dark.ButtonText, button.GetComponentInChildren<Text>(true).color, $"{overlay} {button.name} text");
+                }
+            }
         }
 
         [UnityTest]
