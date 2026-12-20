@@ -374,6 +374,25 @@ namespace Tilevault.Tests.PlayMode
             Assert.IsFalse(app.Themes.IsUnlocked(Theme.Sunset));
             Assert.IsFalse(app.Themes.Select(Theme.Sunset), "A locked theme must refuse selection.");
             Assert.AreEqual("classic", app.Theme.Id);
+
+            Assert.IsFalse(app.Themes.IsUnlocked(Theme.Neon));
+            Assert.IsFalse(app.Themes.Select(Theme.Neon), "A locked catalog theme must refuse selection.");
+            Assert.AreEqual("classic", app.Theme.Id);
+        }
+
+        [UnityTest]
+        public IEnumerator ThemeInUse_StaysUnlockedAfterItBecomesLocked()
+        {
+            Object.Destroy(app.gameObject);
+            yield return null;
+
+            File.WriteAllText(SavePath, JsonUtility.ToJson(new SaveData { themeId = "neon" }));
+            app = NewApp();
+            yield return null;
+
+            Assert.AreEqual("neon", app.Theme.Id);
+            Assert.IsTrue(app.Themes.IsUnlocked(Theme.Neon), "A theme in use must stay unlocked.");
+            Assert.IsFalse(app.Themes.IsUnlocked(Theme.Ocean), "Other locked themes must stay locked.");
         }
 
         [UnityTest]

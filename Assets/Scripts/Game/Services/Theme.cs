@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Tilevault.Core;
 using Tilevault.Game.Localisation;
@@ -7,9 +8,11 @@ namespace Tilevault.Game.Services
 {
     public sealed class Theme
     {
+        public static readonly string[] FreeThemeIds = { "classic", "dark", "minimal-light", "minimal-dark" };
+
         public string Id;
         public string NameKey;
-        public bool UnlockedByDefault;
+        public bool UnlockedByDefault => Array.IndexOf(FreeThemeIds, Id) >= 0;
 
         public Color Background;
         public Color GridBackground;
@@ -49,7 +52,6 @@ namespace Tilevault.Game.Services
         {
             Id = "classic",
             NameKey = Strings.Key.ThemeClassic,
-            UnlockedByDefault = true,
             Background = Hex("#FAF8EF"),
             GridBackground = Hex("#BBADA0"),
             EmptyCell = Hex("#CDC1B4"),
@@ -74,7 +76,6 @@ namespace Tilevault.Game.Services
         {
             Id = "dark",
             NameKey = Strings.Key.ThemeDark,
-            UnlockedByDefault = true,
             Background = Hex("#15181D"),
             GridBackground = Hex("#262B33"),
             EmptyCell = Hex("#1D222A"),
@@ -99,7 +100,6 @@ namespace Tilevault.Game.Services
         {
             Id = "sunset",
             NameKey = Strings.Key.ThemeSunset,
-            UnlockedByDefault = false,
             Background = Hex("#2B1B33"),
             GridBackground = Hex("#43264B"),
             EmptyCell = Hex("#35203D"),
@@ -124,7 +124,6 @@ namespace Tilevault.Game.Services
         {
             Id = "forest",
             NameKey = Strings.Key.ThemeForest,
-            UnlockedByDefault = false,
             Background = Hex("#F2F6EC"),
             GridBackground = Hex("#A8BC96"),
             EmptyCell = Hex("#C3D2B4"),
@@ -187,7 +186,6 @@ namespace Tilevault.Game.Services
             {
                 Id = id,
                 NameKey = nameKey,
-                UnlockedByDefault = true,
                 Background = ToColor(p.Background),
                 GridBackground = ToColor(p.Grid),
                 EmptyCell = ToColor(p.EmptyCell),

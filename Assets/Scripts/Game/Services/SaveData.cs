@@ -9,7 +9,7 @@ namespace Tilevault.Game.Services
     {
         public const int CurrentVersion = 1;
         public const string DefaultThemeId = "classic";
-        public static readonly string[] DefaultUnlockedThemes = { "classic", "dark" };
+        public static readonly string[] DefaultUnlockedThemes = Theme.FreeThemeIds;
         public static readonly int BestScoreSlots = (GameConfig.MaxSize - GameConfig.MinSize + 1) * GameConfig.ModeCount;
 
         public int version = CurrentVersion;
