@@ -17,6 +17,11 @@ namespace Tilevault.Game
     {
         public static App I { get; private set; }
 
+#if UNITY_EDITOR
+        // Lets a play-mode test swap in a scripted ad service before Awake builds the app.
+        public static System.Func<IAdService> AdServiceOverride;
+#endif
+
         public SaveService Save { get; private set; }
         public ThemeService Themes { get; private set; }
         public AudioService Audio { get; private set; }
@@ -104,6 +109,8 @@ namespace Tilevault.Game
             Haptics = new HapticsService(Save);
 #if UNITY_ANDROID && !UNITY_EDITOR
             Ads = new AdMobAdService();
+#elif UNITY_EDITOR
+            Ads = AdServiceOverride?.Invoke() ?? new NullAdService();
 #else
             Ads = new NullAdService();
 #endif
@@ -115,7 +122,8 @@ namespace Tilevault.Game
 
         void BuildCamera()
         {
-            var go = new GameObject("Camera", typeof(Camera));
+            // Unity plays no sound without exactly one AudioListener in the scene.
+            var go = new GameObject("Camera", typeof(Camera), typeof(AudioListener));
             go.transform.SetParent(transform, false);
             cam = go.GetComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;

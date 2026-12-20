@@ -19,12 +19,16 @@ namespace Tilevault.Game.Services
         public float BannerHeightPixels { get; private set; }
         public event Action BannerHeightChanged;
 
+        public bool PrivacyOptionsRequired { get; private set; }
+        public event Action PrivacyOptionsRequiredChanged;
+
         public void Init()
         {
             MobileAdsEventExecutor.Initialize();
 
             ConsentInformation.Update(new ConsentRequestParameters(), updateError => OnMain(() =>
             {
+                RefreshPrivacyRequirement();
                 if (updateError != null)
                 {
                     Debug.LogWarning($"Consent update failed: {updateError.Message}");
@@ -33,6 +37,7 @@ namespace Tilevault.Game.Services
                 }
                 ConsentForm.LoadAndShowConsentFormIfRequired(formError => OnMain(() =>
                 {
+                    RefreshPrivacyRequirement();
                     if (formError != null) Debug.LogWarning($"Consent form failed: {formError.Message}");
                     StartIfAllowed();
                 }));
@@ -40,6 +45,15 @@ namespace Tilevault.Game.Services
 
             // Consent given in an earlier session already allows requests, so ads need not wait for the round-trip.
             StartIfAllowed();
+            RefreshPrivacyRequirement();
+        }
+
+        void RefreshPrivacyRequirement()
+        {
+            bool required = ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+            if (required == PrivacyOptionsRequired) return;
+            PrivacyOptionsRequired = required;
+            PrivacyOptionsRequiredChanged?.Invoke();
         }
 
         // The SDK calls back on its own threads; the game's UI and state are main-thread only.
@@ -129,6 +143,7 @@ namespace Tilevault.Game.Services
 
             ConsentForm.ShowPrivacyOptionsForm(error => OnMain(() =>
             {
+                RefreshPrivacyRequirement();
                 if (error != null) Application.OpenURL(AdSettings.PrivacyPolicyUrl);
                 StartIfAllowed();
             }));

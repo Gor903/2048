@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Tilevault.Game.Services
@@ -33,24 +34,66 @@ namespace Tilevault.Game.Services
             }
         }
 
-        void Build()
-        {
-            move = Blip("move", 220f, 0.055f, 26f, 0.18f);
-            button = Blip("button", 330f, 0.045f, 32f, 0.16f);
+        public const string MoveTone = "move";
+        public const string ButtonTone = "button";
+        public const string WinTone = "win";
+        public const string GameOverTone = "over";
+        public const int MergeToneCount = 12;
 
-            merges = new AudioClip[12];
-            for (int i = 0; i < merges.Length; i++)
+        public const float MaxPeak = 0.9f;
+
+        const float ArpeggioDecay = 9f;
+        const float HarmonicGain = 0.3f;
+        const float MoveGain = 0.35f;
+        const float ButtonGain = 0.4f;
+        const float MergeGain = 0.45f;
+        const float WinGain = 0.7f;
+        const float GameOverGain = 0.7f;
+
+        public static string MergeTone(int i) => $"merge{i}";
+
+        // Pure sample data, so a test can check loudness without an audio device.
+        public static Dictionary<string, float[]> SynthesiseTones()
+        {
+            var tones = new Dictionary<string, float[]>
+            {
+                [MoveTone] = BlipSamples(220f, 0.055f, 26f, MoveGain),
+                [ButtonTone] = BlipSamples(330f, 0.045f, 32f, ButtonGain),
+            };
+
+            for (int i = 0; i < MergeToneCount; i++)
             {
                 // A rising ramp keeps a long merge chain musical.
                 float freq = 262f * Mathf.Pow(1.1225f, i);
-                merges[i] = Blip($"merge{i}", freq, 0.12f, 14f, 0.22f);
+                tones[MergeTone(i)] = BlipSamples(freq, 0.12f, 14f, MergeGain);
             }
 
-            win = Arpeggio("win", new[] { 523f, 659f, 784f, 1047f }, 0.11f, 0.22f);
-            gameOver = Arpeggio("over", new[] { 392f, 330f, 262f, 196f }, 0.14f, 0.2f);
+            tones[WinTone] = ArpeggioSamples(new[] { 523f, 659f, 784f, 1047f }, 0.11f, WinGain);
+            tones[GameOverTone] = ArpeggioSamples(new[] { 392f, 330f, 262f, 196f }, 0.14f, GameOverGain);
+            return tones;
         }
 
-        static AudioClip Blip(string name, float frequency, float seconds, float decay, float gain)
+        void Build()
+        {
+            Dictionary<string, float[]> tones = SynthesiseTones();
+            move = ToClip(MoveTone, tones[MoveTone]);
+            button = ToClip(ButtonTone, tones[ButtonTone]);
+            win = ToClip(WinTone, tones[WinTone]);
+            gameOver = ToClip(GameOverTone, tones[GameOverTone]);
+
+            merges = new AudioClip[MergeToneCount];
+            for (int i = 0; i < merges.Length; i++)
+                merges[i] = ToClip(MergeTone(i), tones[MergeTone(i)]);
+        }
+
+        static AudioClip ToClip(string name, float[] data)
+        {
+            var clip = AudioClip.Create(name, data.Length, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        static float[] BlipSamples(float frequency, float seconds, float decay, float gain)
         {
             int count = Mathf.CeilToInt(SampleRate * seconds);
             var data = new float[count];
@@ -60,16 +103,14 @@ namespace Tilevault.Game.Services
                 float t = (float)i / SampleRate;
                 float envelope = Mathf.Exp(-decay * t);
                 float wave = Mathf.Sin(2f * Mathf.PI * frequency * t)
-                             + 0.3f * Mathf.Sin(4f * Mathf.PI * frequency * t);
-                data[i] = wave * envelope * gain;
+                             + HarmonicGain * Mathf.Sin(4f * Mathf.PI * frequency * t);
+                data[i] = Limit(wave * envelope * gain);
             }
 
-            var clip = AudioClip.Create(name, count, 1, SampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
         }
 
-        static AudioClip Arpeggio(string name, float[] frequencies, float noteSeconds, float gain)
+        static float[] ArpeggioSamples(float[] frequencies, float noteSeconds, float gain)
         {
             int perNote = Mathf.CeilToInt(SampleRate * noteSeconds);
             var data = new float[perNote * frequencies.Length];
@@ -78,15 +119,15 @@ namespace Tilevault.Game.Services
             for (int i = 0; i < perNote; i++)
             {
                 float t = (float)i / SampleRate;
-                float envelope = Mathf.Exp(-9f * t);
-                data[n * perNote + i] =
-                    Mathf.Sin(2f * Mathf.PI * frequencies[n] * t) * envelope * gain;
+                float envelope = Mathf.Exp(-ArpeggioDecay * t);
+                data[n * perNote + i] = Limit(Mathf.Sin(2f * Mathf.PI * frequencies[n] * t) * envelope * gain);
             }
 
-            var clip = AudioClip.Create(name, data.Length, 1, SampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
         }
+
+        // A hard ceiling so a retuned gain can never clip the output.
+        static float Limit(float sample) => Mathf.Clamp(sample, -MaxPeak, MaxPeak);
 
         void Play(AudioClip clip, float volume = 1f)
         {
@@ -94,15 +135,15 @@ namespace Tilevault.Game.Services
             source.PlayOneShot(clip, volume);
         }
 
-        public void PlayMove() => Play(move, 0.7f);
-        public void PlayButton() => Play(button, 0.6f);
+        public void PlayMove() => Play(move);
+        public void PlayButton() => Play(button);
         public void PlayWin() => Play(win);
         public void PlayGameOver() => Play(gameOver);
 
         public void PlayMerge(int resultValue)
         {
             int index = Mathf.Clamp(Mathf.RoundToInt(Mathf.Log(resultValue, 2f)) - 2, 0, merges.Length - 1);
-            Play(merges[index], 0.8f);
+            Play(merges[index]);
         }
     }
 }

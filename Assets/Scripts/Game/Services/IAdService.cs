@@ -16,6 +16,10 @@ namespace Tilevault.Game.Services
         float BannerHeightPixels { get; }
         event Action BannerHeightChanged;
 
+        // True only where a consent form must stay reachable, so the settings entry shows nowhere else.
+        bool PrivacyOptionsRequired { get; }
+        event Action PrivacyOptionsRequiredChanged;
+
         void Init();
 
         // Called with false on no fill, no network or a dismissed ad.

@@ -9,7 +9,7 @@ namespace Tilevault.Game.Services
     {
         public const int CurrentVersion = 1;
         public const string DefaultThemeId = "classic";
-        public static readonly string[] DefaultUnlockedThemes = { "classic", "dark" };
+        public static readonly string[] DefaultUnlockedThemes = Theme.FreeThemeIds;
         public static readonly int BestScoreSlots = (GameConfig.MaxSize - GameConfig.MinSize + 1) * GameConfig.ModeCount;
 
         public int version = CurrentVersion;
@@ -40,6 +40,10 @@ namespace Tilevault.Game.Services
         public int[] savedCellValues = Array.Empty<int>();
         public int[] savedStoneTimers = Array.Empty<int>();
         public int[] savedCharges = Array.Empty<int>();
+
+        // A save of another mode or size would silently replace the game the player picked.
+        public bool CanResumePreferred =>
+            hasSavedGame && savedSize == preferredSize && savedMode == preferredMode;
 
         public static int SlotFor(int size, GameMode mode) => (size - GameConfig.MinSize) * GameConfig.ModeCount + (int)mode;
     }
