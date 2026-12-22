@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Common;
 using GoogleMobileAds.Ump.Api;
@@ -13,6 +14,7 @@ namespace Tilevault.Game.Services
         readonly AdSettings settings = AdSettings.Load();
         readonly Dictionary<RewardedPlacement, RewardedAd> rewarded = new Dictionary<RewardedPlacement, RewardedAd>();
         readonly HashSet<RewardedPlacement> loadingRewarded = new HashSet<RewardedPlacement>();
+        readonly ITrackingPrompt tracking;
         BannerView banner;
         bool started;
 
@@ -21,6 +23,10 @@ namespace Tilevault.Game.Services
 
         public bool PrivacyOptionsRequired { get; private set; }
         public event Action PrivacyOptionsRequiredChanged;
+
+        public event Action ReadinessChanged;
+
+        public AdMobAdService(ITrackingPrompt tracking) => this.tracking = tracking;
 
         public void Init()
         {
@@ -63,13 +69,26 @@ namespace Tilevault.Game.Services
         {
             if (started || !ConsentInformation.CanRequestAds()) return;
             started = true;
-            MobileAds.Initialize(_ => OnMain(() =>
+            tracking.Ask(() => MobileAds.Initialize(_ => OnMain(() =>
             {
                 LoadBanner();
+                KeepRewardedLoaded();
+            })));
+        }
+
+        // Offers hide without an ad, so nobody can tap to retry a failed load; this asks again instead.
+        async void KeepRewardedLoaded()
+        {
+            while (Application.isPlaying)
+            {
                 foreach (RewardedPlacement placement in Enum.GetValues(typeof(RewardedPlacement)))
                     LoadRewarded(placement);
-            }));
+                await Task.Delay(TimeSpan.FromSeconds(AdSettings.ReloadSeconds));
+            }
         }
+
+        public bool IsRewardedReady(RewardedPlacement placement) =>
+            rewarded.TryGetValue(placement, out RewardedAd ad) && ad.CanShowAd();
 
         void LoadBanner()
         {
@@ -90,31 +109,35 @@ namespace Tilevault.Game.Services
 
         void LoadRewarded(RewardedPlacement placement)
         {
-            if (!started || loadingRewarded.Contains(placement) || rewarded.ContainsKey(placement)) return;
+            if (!started || loadingRewarded.Contains(placement) || IsRewardedReady(placement)) return;
+            // An expired ad can no longer show, so it is dropped before a fresh one is requested.
+            if (rewarded.TryGetValue(placement, out RewardedAd stale))
+            {
+                rewarded.Remove(placement);
+                stale.Destroy();
+                ReadinessChanged?.Invoke();
+            }
             loadingRewarded.Add(placement);
             RewardedAd.Load(settings.RewardedId(placement), new AdRequest(), (ad, error) => OnMain(() =>
             {
                 loadingRewarded.Remove(placement);
                 if (error != null) Debug.LogWarning($"Rewarded ad for {placement} failed to load: {error.GetMessage()}");
-                if (ad != null) rewarded[placement] = ad;
+                if (ad == null) return;
+                rewarded[placement] = ad;
+                ReadinessChanged?.Invoke();
             }));
         }
 
         public void ShowRewarded(RewardedPlacement placement, Action<bool> onReward)
         {
-            if (!rewarded.TryGetValue(placement, out RewardedAd ad) || !ad.CanShowAd())
+            if (!IsRewardedReady(placement))
             {
-                // An expired ad can no longer show, so it is dropped and a fresh one requested.
-                if (ad != null)
-                {
-                    rewarded.Remove(placement);
-                    ad.Destroy();
-                }
                 LoadRewarded(placement);
                 onReward?.Invoke(false);
                 return;
             }
 
+            RewardedAd ad = rewarded[placement];
             rewarded.Remove(placement);
             bool earned = false, finished = false;
 
@@ -126,6 +149,7 @@ namespace Tilevault.Game.Services
                 ad.Destroy();
                 onReward?.Invoke(earned);
                 LoadRewarded(placement);
+                ReadinessChanged?.Invoke();
             }
 
             ad.OnAdFullScreenContentClosed += () => OnMain(Finish);

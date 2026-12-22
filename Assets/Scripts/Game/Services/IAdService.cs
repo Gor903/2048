@@ -20,7 +20,12 @@ namespace Tilevault.Game.Services
         bool PrivacyOptionsRequired { get; }
         event Action PrivacyOptionsRequiredChanged;
 
+        // Raised when an ad finishes loading or is used up, so offers can appear or hide.
+        event Action ReadinessChanged;
+
         void Init();
+
+        bool IsRewardedReady(RewardedPlacement placement);
 
         // Called with false on no fill, no network or a dismissed ad.
         void ShowRewarded(RewardedPlacement placement, Action<bool> onReward);

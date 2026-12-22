@@ -15,7 +15,8 @@ namespace Tilevault.Game.Screens
         Text sizeHeading;
         readonly List<(UiButton button, GameMode mode)> modeButtons = new List<(UiButton, GameMode)>();
         readonly List<(UiButton button, int size)> sizeButtons = new List<(UiButton, int)>();
-        UiButton back;
+        const float HeadingCentre = 100;
+        Image back;
 
         protected override void BuildContent()
         {
@@ -45,7 +46,7 @@ namespace Tilevault.Game.Screens
                 sizeButtons.Add((button, captured));
             }
 
-            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            back = UIFactory.BackArrow(Root, theme.HeadingText, HeadingCentre, () =>
             {
                 App.I.Audio.PlayButton();
                 App.I.Back();
@@ -108,7 +109,7 @@ namespace Tilevault.Game.Screens
             heading.color = theme.HeadingText;
             modeHeading.color = theme.HeadingText;
             sizeHeading.color = theme.HeadingText;
-            back.Tint(theme.ButtonFill, theme.ButtonText);
+            back.color = theme.HeadingText;
             Refresh();
         }
     }

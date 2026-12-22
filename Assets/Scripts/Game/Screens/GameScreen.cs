@@ -26,7 +26,9 @@ namespace Tilevault.Game.Screens
         Text bestCaption, bestValue;
         Text modeLabel;
 
-        UiButton undo, delete, shuffle, pause;
+        UiButton undo, delete, shuffle, pause, keepPlaying;
+        Image back;
+        IAdService ads;
 
         GameObject pauseOverlay, overOverlay, winOverlay;
         Text overTitle, overScore, overBest;
@@ -60,16 +62,33 @@ namespace Tilevault.Game.Screens
             pauseOverlay = BuildPauseOverlay(theme);
             overOverlay = BuildGameOverOverlay(theme);
             winOverlay = BuildWinOverlay(theme);
+
+            ads = App.I.Ads;
+            ads.ReadinessChanged += RefreshAdOffer;
+            RefreshAdOffer();
         }
+
+        void OnDestroy()
+        {
+            if (ads != null) ads.ReadinessChanged -= RefreshAdOffer;
+        }
+
+        void RefreshAdOffer() =>
+            keepPlaying.GameObject.SetActive(ads.IsRewardedReady(RewardedPlacement.ContinueAfterGameOver));
+
+        // The middle of the score boxes, which share this row.
+        const float HeaderCentre = 84;
 
         void BuildHeader(Theme theme)
         {
+            back = UIFactory.BackArrow(Root, theme.HeadingText, HeaderCentre, () => App.I.Back());
+
             modeLabel = UIFactory.Label(Root, "", 34, theme.HeadingText,
                 TextAnchor.MiddleLeft, FontStyle.Bold, "ModeLabel");
             modeLabel.rectTransform.anchorMin = new Vector2(0, 1);
             modeLabel.rectTransform.anchorMax = new Vector2(0, 1);
-            modeLabel.rectTransform.pivot = new Vector2(0, 1);
-            modeLabel.rectTransform.anchoredPosition = new Vector2(40, -40);
+            modeLabel.rectTransform.pivot = new Vector2(0, 0.5f);
+            modeLabel.rectTransform.anchoredPosition = new Vector2(UIFactory.BackTapSize, -HeaderCentre);
             modeLabel.rectTransform.sizeDelta = new Vector2(420, 56);
 
             scoreBox = ScoreBox(theme, out scoreCaption, out scoreValue, Strings.Key.Score, -450);
@@ -207,7 +226,7 @@ namespace Tilevault.Game.Screens
             overBest = UIFactory.TopLabel(panel.transform, "", 30, theme.Accent, 174, 44, "Best");
 
             Transform buttons = ButtonColumn(panel.transform, 370);
-            PanelButton(buttons, Strings.Key.KeepPlaying, OnContinueWithAd);
+            keepPlaying = PanelButton(buttons, Strings.Key.KeepPlaying, OnContinueWithAd);
             PanelButton(buttons, Strings.Key.Retry, RestartSame);
             PanelButton(buttons, Strings.Key.Home, GoHome);
 
@@ -363,9 +382,12 @@ namespace Tilevault.Game.Screens
             if (game == null || board.Animating) return;
             App.I.Audio.PlayButton();
 
+            // Charges left but no move to take back: an ad would buy nothing.
+            if (!game.CanUndo && game.ChargesOf(PowerUp.Undo) > 0) return;
+
             if (!game.CanUndo)
             {
-                OfferCharges(PowerUp.Undo);
+                OfferCharges(PowerUp.Undo, Strings.Key.Undo);
                 return;
             }
 
@@ -382,7 +404,7 @@ namespace Tilevault.Game.Screens
 
             if (game.ChargesOf(PowerUp.Delete) <= 0)
             {
-                OfferCharges(PowerUp.Delete);
+                OfferCharges(PowerUp.Delete, Strings.Key.Delete);
                 return;
             }
 
@@ -396,7 +418,7 @@ namespace Tilevault.Game.Screens
 
             if (game.ChargesOf(PowerUp.Shuffle) <= 0)
             {
-                OfferCharges(PowerUp.Shuffle);
+                OfferCharges(PowerUp.Shuffle, Strings.Key.Shuffle);
                 return;
             }
 
@@ -417,7 +439,31 @@ namespace Tilevault.Game.Screens
             Refresh();
         }
 
-        void OfferCharges(PowerUp powerUp)
+        // Asks first: the last charge and the ad sit under the same button, so a fast tapper would start one by accident.
+        void OfferCharges(PowerUp powerUp, string nameKey)
+        {
+            App app = App.I;
+            if (!app.Ads.IsRewardedReady(RewardedPlacement.ExtraCharges))
+            {
+                Dialog.Toast(this, app.SafeRoot, app.Theme, Strings.Get(Strings.Key.OutOfCharges));
+                return;
+            }
+
+            // Swipes are read straight from the pointer, so the dialog alone would not stop them.
+            input.Enabled = false;
+            Dialog.Confirm(app.OverlayRoot, app.Theme,
+                Strings.Get(Strings.Key.OfferCharges, GameConfig.ChargesPerRewardedAd, Strings.Get(nameKey)),
+                Strings.Get(Strings.Key.WatchAd),
+                Strings.Get(Strings.Key.Cancel),
+                () =>
+                {
+                    input.Enabled = true;
+                    WatchForCharges(powerUp);
+                },
+                () => input.Enabled = true);
+        }
+
+        void WatchForCharges(PowerUp powerUp)
         {
             App app = App.I;
             app.Ads.ShowRewarded(RewardedPlacement.ExtraCharges, granted =>
@@ -429,7 +475,7 @@ namespace Tilevault.Game.Screens
                 }
                 else
                 {
-                    Dialog.Toast(this, app.OverlayRoot, app.Theme, Strings.Get(Strings.Key.OutOfCharges));
+                    Dialog.Toast(this, app.SafeRoot, app.Theme, Strings.Get(Strings.Key.AdNotReady));
                 }
             });
         }
@@ -490,7 +536,7 @@ namespace Tilevault.Game.Screens
             {
                 if (!granted)
                 {
-                    Dialog.Toast(this, app.OverlayRoot, app.Theme, Strings.Get(Strings.Key.AdNotReady));
+                    Dialog.Toast(this, app.SafeRoot, app.Theme, Strings.Get(Strings.Key.AdNotReady));
                     return;
                 }
 
@@ -602,6 +648,7 @@ namespace Tilevault.Game.Screens
             bestCaption.color = theme.ButtonText;
             bestValue.color = theme.ButtonText;
             modeLabel.color = theme.HeadingText;
+            back.color = theme.HeadingText;
             hint.color = theme.HeadingText;
 
             if (overTitle != null) overTitle.color = theme.HeadingText;

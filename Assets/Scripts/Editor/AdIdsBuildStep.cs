@@ -14,27 +14,33 @@ namespace Tilevault.Editor
         const string IdsPath = "Assets/Resources/" + AdSettings.ResourceName + ".json";
         const string PluginSettingsPath = "Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset";
         const string PluginSettingsType = "GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor";
-        const string PluginAppIdField = "adMobAndroidAppId";
+        const string PluginAndroidAppIdField = "adMobAndroidAppId";
+        const string PluginIosAppIdField = "adMobIOSAppId";
+        const string PluginTrackingField = "userTrackingUsageDescription";
 
         // Before the plugin's manifest step (order 0), which reads the app ID written here.
         public int callbackOrder => -10;
 
-        public static bool HasLiveIds => AdSettings.HasLiveIds(Environment.GetEnvironmentVariable);
+        public static bool HasLiveIds(AdIds ids) => AdSettings.HasLiveIds(Environment.GetEnvironmentVariable, ids);
 
-        public void OnPreprocessBuild(BuildReport report) => Write();
+        public void OnPreprocessBuild(BuildReport report) => Write(report.summary.platform);
 
-        public static void Write()
+        static void Write(BuildTarget target)
         {
-            AdSettings ids = AdSettings.FromEnvironment(Environment.GetEnvironmentVariable);
+            bool ios = target == BuildTarget.iOS;
+            AdIds platform = ios ? AdIds.Ios : AdIds.Android;
+            AdSettings ids = AdSettings.FromEnvironment(Environment.GetEnvironmentVariable, platform);
             Directory.CreateDirectory(Path.GetDirectoryName(IdsPath));
             File.WriteAllText(IdsPath, JsonUtility.ToJson(ids));
             AssetDatabase.ImportAsset(IdsPath);
 
-            SetPluginAppId(AdSettings.AppIdFrom(Environment.GetEnvironmentVariable));
+            SetPluginField(ios ? PluginIosAppIdField : PluginAndroidAppIdField,
+                AdSettings.AppIdFrom(Environment.GetEnvironmentVariable, platform));
+            if (ios) SetPluginField(PluginTrackingField, AdSettings.TrackingUsageDescription);
         }
 
-        // The plugin's settings class is internal, so its one field is set through serialization.
-        static void SetPluginAppId(string appId)
+        // The plugin's settings class is internal, so its fields are set through serialization.
+        static void SetPluginField(string name, string value)
         {
             var settings = AssetDatabase.LoadAssetAtPath<ScriptableObject>(PluginSettingsPath);
             if (settings == null)
@@ -45,9 +51,9 @@ namespace Tilevault.Editor
             }
 
             var serialized = new SerializedObject(settings);
-            SerializedProperty field = serialized.FindProperty(PluginAppIdField)
-                ?? throw new BuildFailedException($"Google Mobile Ads settings have no '{PluginAppIdField}' field; the plugin changed.");
-            field.stringValue = appId;
+            SerializedProperty field = serialized.FindProperty(name)
+                ?? throw new BuildFailedException($"Google Mobile Ads settings have no '{name}' field; the plugin changed.");
+            field.stringValue = value;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
         }
