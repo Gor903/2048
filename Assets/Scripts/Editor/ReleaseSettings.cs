@@ -11,7 +11,7 @@ namespace Tilevault.Editor
         public const string ProductName = "Tilevault";
         public const string CompanyName = "Gor903";
 
-        public const string VersionName = "1.0.0";
+        public const string VersionName = "1.1.0";
 
         // Unity 6000.6's AndroidSdkVersions starts at 26, so a lower value would be silently clamped.
         public const int MinSdk = 26;
