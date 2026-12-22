@@ -344,7 +344,7 @@ namespace Tilevault.Tests.PlayMode
             }
         }
 
-        // Scripted consent scope: the real service only reports it on a device.
+        // Scripted consent scope and ad loading: the real service only reports them on a device.
         sealed class FakeAdService : IAdService
         {
             public float BannerHeightPixels => 0;
@@ -358,23 +358,198 @@ namespace Tilevault.Tests.PlayMode
                 PrivacyOptionsRequiredChanged?.Invoke();
             }
 
+            public event System.Action ReadinessChanged;
+
+            bool ready;
+            public int Shown { get; private set; }
+
+            public void SetReady(bool value)
+            {
+                ready = value;
+                ReadinessChanged?.Invoke();
+            }
+
+            public bool IsRewardedReady(RewardedPlacement placement) => ready;
+
             public void Init() { }
-            public void ShowRewarded(RewardedPlacement placement, System.Action<bool> onReward) => onReward?.Invoke(false);
+
+            public void ShowRewarded(RewardedPlacement placement, System.Action<bool> onReward)
+            {
+                Shown++;
+                onReward?.Invoke(ready);
+            }
+
             public void ShowPrivacyOptions() { }
         }
 
         GameObject PrivacyRow => app.GetComponentsInChildren<SettingsScreen>(true)[0].transform.Find("Options/Privacy")?.gameObject;
 
-        [UnityTest]
-        public IEnumerator PrivacyRow_FollowsConsentScope()
+        FakeAdService fake;
+
+        IEnumerator RestartWithFakeAds()
         {
             Object.Destroy(app.gameObject);
             yield return null;
 
-            var fake = new FakeAdService();
+            fake = new FakeAdService();
             App.AdServiceOverride = () => fake;
             app = NewApp();
             yield return null;
+        }
+
+        static void Click(Transform button)
+        {
+            Assert.IsNotNull(button, "Button not found.");
+            button.GetComponent<Button>().onClick.Invoke();
+        }
+
+        Transform Control(string key) => Screen.transform.Find("Controls/Button_" + Strings.Get(key));
+        Transform OpenDialog => app.OverlayRoot.Find("Dialog");
+        Transform DialogButton(string key) => OpenDialog.Find("Panel/Buttons/Button_" + Strings.Get(key));
+
+        [UnityTest]
+        public IEnumerator BackArrow_IsOnEveryScreenButHome()
+        {
+            yield return null;
+            Assert.IsNull(app.GetComponentInChildren<HomeScreen>(true).transform.Find("Back"));
+
+            foreach (System.Action open in new System.Action[] { app.OpenMode, app.OpenThemes, app.OpenSettings })
+            {
+                open();
+                Transform arrow = app.Stack.Current.transform.Find("Back");
+                Click(arrow);
+                yield return null;
+                Assert.IsInstanceOf<HomeScreen>(app.Stack.Current, "The arrow did not lead back to Home.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BackArrow_InAGameOpensThePauseMenu()
+        {
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+
+            Click(Screen.transform.Find("Back"));
+            yield return null;
+
+            Assert.IsInstanceOf<GameScreen>(app.Stack.Current, "One tap must not throw a game away.");
+            Assert.IsTrue(Screen.transform.Find("PauseOverlay").gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator Back_ClosesAnOpenDialogFirst()
+        {
+            yield return null;
+            app.Back();
+            Assert.IsNotNull(OpenDialog, "Back on Home asks before leaving.");
+
+            app.Back();
+            yield return null;
+            Assert.IsNull(OpenDialog, "A second back must close the dialog, not stack another.");
+        }
+
+        [UnityTest]
+        public IEnumerator ContinueOffer_ShowsOnlyWhileAnAdIsLoaded()
+        {
+            yield return RestartWithFakeAds();
+            GameObject offer = Screen.transform.Find("GameOverOverlay/Panel/Buttons/Button_" + Strings.Get(Strings.Key.KeepPlaying)).gameObject;
+
+            Assert.IsFalse(offer.activeSelf, "Hidden before an ad loads.");
+            fake.SetReady(true);
+            Assert.IsTrue(offer.activeSelf, "Shown once an ad loads.");
+            fake.SetReady(false);
+            Assert.IsFalse(offer.activeSelf, "Hidden again once the ad is used.");
+        }
+
+        [UnityTest]
+        public IEnumerator LockedTheme_OffersAnAdOnlyWhileOneIsLoaded()
+        {
+            yield return RestartWithFakeAds();
+            app.OpenThemes();
+            Transform card = app.Stack.Current.GetComponentsInChildren<Transform>(true).First(t => t.name == "Theme_neon");
+            Button action = card.GetComponentInChildren<Button>(true);
+            Text label = action.GetComponentInChildren<Text>(true);
+
+            Assert.IsFalse(action.interactable);
+            Assert.AreEqual(Strings.Get(Strings.Key.ThemeLocked), label.text);
+
+            fake.SetReady(true);
+            Assert.IsTrue(action.interactable);
+            Assert.AreEqual(Strings.Get(Strings.Key.WatchAdToUnlock), label.text);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyPowerUp_AsksBeforePlayingAnAd()
+        {
+            yield return RestartWithFakeAds();
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+            fake.SetReady(true);
+            SpendShuffles();
+
+            Click(Control(Strings.Key.Shuffle));
+            Assert.AreEqual(0, fake.Shown, "The ad started without asking.");
+            Assert.IsNotNull(OpenDialog, "No offer was shown.");
+            Assert.IsFalse(Input.Enabled, "Swipes must not move tiles under the dialog.");
+
+            Click(DialogButton(Strings.Key.Cancel));
+            yield return null;
+            Assert.AreEqual(0, fake.Shown);
+            Assert.IsTrue(Input.Enabled, "Cancel must give the board back.");
+
+            Click(Control(Strings.Key.Shuffle));
+            Click(DialogButton(Strings.Key.WatchAd));
+            Assert.AreEqual(1, fake.Shown);
+            Assert.AreEqual(GameConfig.ChargesPerRewardedAd, Screen.Game.ChargesOf(PowerUp.Shuffle));
+            Assert.IsTrue(Input.Enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyPowerUp_OffersNothingWithoutAnAd()
+        {
+            yield return RestartWithFakeAds();
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+            SpendShuffles();
+
+            Click(Control(Strings.Key.Shuffle));
+            Assert.IsNull(OpenDialog);
+            Assert.AreEqual(0, fake.Shown);
+            Assert.IsNotNull(app.SafeRoot.Find("Toast"), "The message must sit above the banner, inside the safe area.");
+        }
+
+        [UnityTest]
+        public IEnumerator UndoWithNothingToUndo_OffersNoAd()
+        {
+            yield return RestartWithFakeAds();
+            app.StartGame(4, GameMode.Classic);
+            yield return null;
+            fake.SetReady(true);
+
+            Click(Control(Strings.Key.Undo));
+            Assert.IsNull(OpenDialog, "Charges are left, so an ad would buy nothing.");
+            Assert.AreEqual(0, fake.Shown);
+        }
+
+        void SpendShuffles()
+        {
+            while (Screen.Game.ChargesOf(PowerUp.Shuffle) > 0) Assert.IsTrue(Screen.Game.UseShuffle());
+        }
+
+        [UnityTest]
+        public IEnumerator PrivacyPolicyRow_IsAlwaysShown()
+        {
+            yield return null;
+
+            Transform row = app.GetComponentsInChildren<SettingsScreen>(true)[0].transform.Find("Options/Policy");
+            Assert.IsNotNull(row, "Privacy policy row was not built.");
+            Assert.IsTrue(row.gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator PrivacyRow_FollowsConsentScope()
+        {
+            yield return RestartWithFakeAds();
 
             Assert.IsNotNull(PrivacyRow, "Privacy row was not built.");
             Assert.IsFalse(PrivacyRow.activeSelf, "Hidden until consent applies.");

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Tilevault.Game.Services
@@ -10,28 +9,20 @@ namespace Tilevault.Game.Services
     {
         public const string ResourceName = "AdUnitIds";
 
-        public const string AppIdVar = "TILEVAULT_ADMOB_APP_ID";
-        public const string BannerIdVar = "TILEVAULT_ADMOB_BANNER_ID";
-        public const string RewardedExtraChargesIdVar = "TILEVAULT_ADMOB_REWARDED_EXTRA_CHARGES_ID";
-        public const string RewardedContinueIdVar = "TILEVAULT_ADMOB_REWARDED_CONTINUE_ID";
-        public const string RewardedUnlockThemeIdVar = "TILEVAULT_ADMOB_REWARDED_UNLOCK_THEME_ID";
-
-        public static readonly IReadOnlyList<string> RequiredVars = new[]
-        {
-            AppIdVar, BannerIdVar, RewardedExtraChargesIdVar, RewardedContinueIdVar, RewardedUnlockThemeIdVar,
-        };
-
-        public const string TestAppId = "ca-app-pub-3940256099942544~3347511713";
-        public const string TestBannerId = "ca-app-pub-3940256099942544/9214589741";
-        public const string TestRewardedId = "ca-app-pub-3940256099942544/5224354917";
-
         public const string PrivacyPolicyUrl = "https://tilevault-privacy.gor-beglaryan-rw.workers.dev/";
 
-        public string Banner = TestBannerId;
+        // Apple shows this sentence in the tracking prompt; an iOS build without it crashes when the prompt opens.
+        public const string TrackingUsageDescription =
+            "This lets Google show you ads that are more relevant to you. The game plays the same either way.";
+
+        // How often a missing ad is asked for again, so one no-fill does not hide an offer for the whole session.
+        public const int ReloadSeconds = 60;
+
+        public string Banner = AdIds.Current.TestBannerId;
         // One unit per placement, so AdMob reports each placement's earnings on its own.
-        public string RewardedExtraCharges = TestRewardedId;
-        public string RewardedContinue = TestRewardedId;
-        public string RewardedUnlockTheme = TestRewardedId;
+        public string RewardedExtraCharges = AdIds.Current.TestRewardedId;
+        public string RewardedContinue = AdIds.Current.TestRewardedId;
+        public string RewardedUnlockTheme = AdIds.Current.TestRewardedId;
 
         public string RewardedId(RewardedPlacement placement) => placement switch
         {
@@ -48,19 +39,19 @@ namespace Tilevault.Game.Services
         }
 
         // env returns a variable's value or null; blank counts as unset.
-        public static AdSettings FromEnvironment(Func<string, string> env) => new AdSettings
+        public static AdSettings FromEnvironment(Func<string, string> env, AdIds ids) => new AdSettings
         {
-            Banner = Read(env, BannerIdVar) ?? TestBannerId,
-            RewardedExtraCharges = Read(env, RewardedExtraChargesIdVar) ?? TestRewardedId,
-            RewardedContinue = Read(env, RewardedContinueIdVar) ?? TestRewardedId,
-            RewardedUnlockTheme = Read(env, RewardedUnlockThemeIdVar) ?? TestRewardedId,
+            Banner = Read(env, ids.BannerIdVar) ?? ids.TestBannerId,
+            RewardedExtraCharges = Read(env, ids.RewardedExtraChargesIdVar) ?? ids.TestRewardedId,
+            RewardedContinue = Read(env, ids.RewardedContinueIdVar) ?? ids.TestRewardedId,
+            RewardedUnlockTheme = Read(env, ids.RewardedUnlockThemeIdVar) ?? ids.TestRewardedId,
         };
 
-        public static string AppIdFrom(Func<string, string> env) => Read(env, AppIdVar) ?? TestAppId;
+        public static string AppIdFrom(Func<string, string> env, AdIds ids) => Read(env, ids.AppIdVar) ?? ids.TestAppId;
 
-        public static bool HasLiveIds(Func<string, string> env)
+        public static bool HasLiveIds(Func<string, string> env, AdIds ids)
         {
-            foreach (string name in RequiredVars)
+            foreach (string name in ids.RequiredVars)
                 if (Read(env, name) == null) return false;
             return true;
         }

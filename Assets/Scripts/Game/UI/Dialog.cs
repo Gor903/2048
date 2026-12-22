@@ -8,6 +8,17 @@ namespace Tilevault.Game.UI
     // Built on demand and destroyed on dismissal: dialogs are too rare to pool.
     public static class Dialog
     {
+        static GameObject open;
+        static Action cancelOpen;
+
+        // True when a dialog was up and took the back press as its Cancel.
+        public static bool CancelOpen()
+        {
+            if (open == null) return false;
+            cancelOpen();
+            return true;
+        }
+
         public static GameObject Confirm(Transform parent, Theme theme, string message,
             string confirmText, string cancelText, Action onConfirm, Action onCancel = null)
         {
@@ -47,16 +58,20 @@ namespace Tilevault.Game.UI
 
             void Close()
             {
+                // Destroy waits for the end of the frame, and a closed dialog must not swallow another back press.
+                open = null;
                 UnityEngine.Object.Destroy(shade.gameObject);
+            }
+
+            void Cancel()
+            {
+                Close();
+                onCancel?.Invoke();
             }
 
             UiButton cancel = UIFactory.Button(row.transform, cancelText,
                 UIFactory.Dimmed(theme.ButtonFill),
-                theme.HeadingText, () =>
-                {
-                    Close();
-                    onCancel?.Invoke();
-                });
+                theme.HeadingText, Cancel);
             UIFactory.SizedAs(cancel.GameObject, 92);
 
             UiButton confirm = UIFactory.Button(row.transform, confirmText,
@@ -67,9 +82,12 @@ namespace Tilevault.Game.UI
                 });
             UIFactory.SizedAs(confirm.GameObject, 92);
 
-            return shade.gameObject;
+            open = shade.gameObject;
+            cancelOpen = Cancel;
+            return open;
         }
 
+        // Parent it to the safe area: the banner is drawn over anything below that.
         public static void Toast(MonoBehaviour host, Transform parent, Theme theme, string message)
         {
             Image panel = UIFactory.Panel(parent, theme.Accent, 14, "Toast");

@@ -12,8 +12,10 @@ namespace Tilevault.Game.Screens
         UiButton sound;
         UiButton vibration;
         UiButton privacy;
+        UiButton policy;
         UiButton reset;
-        UiButton back;
+        const float HeadingCentre = 105;
+        Image back;
         IAdService ads;
 
         protected override void BuildContent()
@@ -24,12 +26,14 @@ namespace Tilevault.Game.Screens
             heading = UIFactory.TopLabel(Root, Strings.Get(Strings.Key.Settings), 64, theme.HeadingText, 60, 90);
 
             VerticalLayoutGroup column = UIFactory.Column(Root, 24, new RectOffset(70, 70, 0, 0), "Options");
+            // From the top, so the rows stay put when the consent row appears or goes.
+            column.childAlignment = TextAnchor.UpperCenter;
             var columnRect = (RectTransform)column.transform;
             columnRect.anchorMin = new Vector2(0, 1);
             columnRect.anchorMax = new Vector2(1, 1);
             columnRect.pivot = new Vector2(0.5f, 1f);
             columnRect.anchoredPosition = new Vector2(0, -200);
-            columnRect.sizeDelta = new Vector2(0, 560);
+            columnRect.sizeDelta = new Vector2(0, 640);
 
             sound = Option(column.transform, "Sound", () =>
             {
@@ -52,6 +56,12 @@ namespace Tilevault.Game.Screens
                 app.Ads.ShowPrivacyOptions();
             });
 
+            policy = Option(column.transform, "Policy", () =>
+            {
+                app.Audio.PlayButton();
+                Application.OpenURL(AdSettings.PrivacyPolicyUrl);
+            });
+
             reset = Option(column.transform, "Reset", () =>
             {
                 app.Audio.PlayButton();
@@ -71,7 +81,7 @@ namespace Tilevault.Game.Screens
             ads = app.Ads;
             ads.PrivacyOptionsRequiredChanged += Refresh;
 
-            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            back = UIFactory.BackArrow(Root, theme.HeadingText, HeadingCentre, () =>
             {
                 App.I.Audio.PlayButton();
                 App.I.Back();
@@ -102,6 +112,7 @@ namespace Tilevault.Game.Screens
             sound.Text = $"{Strings.Get(Strings.Key.Sound)}: {(app.Audio.Enabled ? on : off)}";
             vibration.Text = $"{Strings.Get(Strings.Key.Vibration)}: {(app.Haptics.Enabled ? on : off)}";
             privacy.Text = Strings.Get(Strings.Key.PrivacySettings);
+            policy.Text = Strings.Get(Strings.Key.PrivacyPolicy);
             reset.Text = Strings.Get(Strings.Key.ResetProgress);
             privacy.GameObject.SetActive(app.Ads.PrivacyOptionsRequired);
 
@@ -113,13 +124,14 @@ namespace Tilevault.Game.Screens
             vibration.Tint(app.Haptics.Enabled ? theme.ButtonFill : dim,
                 app.Haptics.Enabled ? theme.ButtonText : theme.HeadingText);
             privacy.Tint(dim, theme.HeadingText);
+            policy.Tint(dim, theme.HeadingText);
             reset.Tint(dim, theme.HeadingText);
         }
 
         public override void ApplyTheme()
         {
             heading.color = App.I.Theme.HeadingText;
-            back.Tint(App.I.Theme.ButtonFill, App.I.Theme.ButtonText);
+            back.color = App.I.Theme.HeadingText;
             Refresh();
         }
     }
