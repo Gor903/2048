@@ -106,9 +106,16 @@ namespace Tilevault.Game
         {
             Save = new SaveService();
             Themes = new ThemeService(Save);
-            Haptics = new HapticsService(Save);
+            // The one place that knows the platform; everything else talks to the interfaces.
+#if UNITY_IOS
+            Haptics = new HapticsService(Save, new IosHapticsDriver());
+#else
+            Haptics = new HapticsService(Save, new AndroidHapticsDriver());
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
-            Ads = new AdMobAdService();
+            Ads = new AdMobAdService(new NoTrackingPrompt());
+#elif UNITY_IOS && !UNITY_EDITOR
+            Ads = new AdMobAdService(new IosTrackingPrompt());
 #elif UNITY_EDITOR
             Ads = AdServiceOverride?.Invoke() ?? new NullAdService();
 #else
@@ -197,8 +204,6 @@ namespace Tilevault.Game
         public void OpenMode() => Stack.Push(mode);
         public void OpenThemes() => Stack.Push(themesScreen);
         public void OpenSettings() => Stack.Push(settings);
-        public void Back() => Stack.Pop();
-
         public void StartGame(int size, GameMode gameMode)
         {
             game.StartNew(size, gameMode);
@@ -240,11 +245,13 @@ namespace Tilevault.Game
             Keyboard keyboard = Keyboard.current;
             // Android routes its back button to Escape through the Input System.
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-                HandleBack();
+                Back();
         }
 
-        void HandleBack()
+        // The on-screen arrow and Android's system back both land here, so they can never disagree.
+        public void Back()
         {
+            if (Dialog.CancelOpen()) return;
             if (Stack.Current != null && Stack.Current.OnBack()) return;
             if (Stack.Pop()) return;
 

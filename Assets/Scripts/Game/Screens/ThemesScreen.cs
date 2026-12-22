@@ -19,13 +19,15 @@ namespace Tilevault.Game.Screens
         }
 
         Text heading;
-        UiButton back;
+        const float HeadingCentre = 105;
+        Image back;
+        IAdService ads;
         readonly List<Row> rows = new List<Row>();
 
-        const float ListTop = 190, ListBottom = 280, RowSpacing = 20;
+        const float ListTop = 190, ListBottom = 40, RowSpacing = 20;
         const int SidePadding = 60;
 
-        // Thirteen cards outgrow a phone screen, so the list scrolls between the heading and the back button.
+        // Thirteen cards outgrow a phone screen, so the list scrolls under the heading.
         VerticalLayoutGroup ScrollingColumn()
         {
             RectTransform viewport = UIFactory.Fill(UIFactory.Rect("Viewport", Root), 0, 0, ListTop, ListBottom);
@@ -62,11 +64,19 @@ namespace Tilevault.Game.Screens
             foreach (Theme t in Theme.All)
                 rows.Add(BuildRow(column.transform, t));
 
-            back = UIFactory.BottomButton(Root, Strings.Get(Strings.Key.BackToHome), theme.ButtonFill, theme.ButtonText, () =>
+            ads = App.I.Ads;
+            ads.ReadinessChanged += Refresh;
+
+            back = UIFactory.BackArrow(Root, theme.HeadingText, HeadingCentre, () =>
             {
                 App.I.Audio.PlayButton();
                 App.I.Back();
             });
+        }
+
+        void OnDestroy()
+        {
+            if (ads != null) ads.ReadinessChanged -= Refresh;
         }
 
         Row BuildRow(Transform parent, Theme t)
@@ -130,7 +140,7 @@ namespace Tilevault.Game.Screens
                 }
                 else
                 {
-                    Dialog.Toast(this, app.OverlayRoot, app.Theme, Strings.Get(Strings.Key.AdNotReady));
+                    Dialog.Toast(this, app.SafeRoot, app.Theme, Strings.Get(Strings.Key.AdNotReady));
                 }
                 Refresh();
             });
@@ -141,6 +151,7 @@ namespace Tilevault.Game.Screens
         void Refresh()
         {
             App app = App.I;
+            bool adReady = app.Ads.IsRewardedReady(RewardedPlacement.UnlockTheme);
             foreach (Row row in rows)
             {
                 bool unlocked = app.Themes.IsUnlocked(row.Theme);
@@ -148,9 +159,12 @@ namespace Tilevault.Game.Screens
 
                 row.Action.Text = Strings.Get(active ? Strings.Key.ThemeInUse
                     : unlocked ? Strings.Key.ThemeUse
-                    : Strings.Key.WatchAdToUnlock);
+                    : adReady ? Strings.Key.WatchAdToUnlock
+                    : Strings.Key.ThemeLocked);
+                // No ad, no offer: the row says it is locked instead of a button that would fail.
+                row.Action.Button.interactable = unlocked || adReady;
 
-                row.Action.Label.fontSize = unlocked ? 30 : 24;
+                row.Action.Label.fontSize = unlocked || !adReady ? 30 : 24;
                 row.Card.color = row.Theme.GridBackground;
                 row.Name.color = row.Theme.CardText;
                 row.Action.Tint(row.Theme.ButtonFill, row.Theme.ButtonText);
@@ -173,7 +187,7 @@ namespace Tilevault.Game.Screens
         public override void ApplyTheme()
         {
             heading.color = App.I.Theme.HeadingText;
-            back.Tint(App.I.Theme.ButtonFill, App.I.Theme.ButtonText);
+            back.color = App.I.Theme.HeadingText;
             Refresh();
         }
     }

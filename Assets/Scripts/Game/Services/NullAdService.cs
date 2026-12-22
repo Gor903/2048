@@ -22,7 +22,15 @@ namespace Tilevault.Game.Services
             remove { }
         }
 
+        public event Action ReadinessChanged
+        {
+            add { }
+            remove { }
+        }
+
         public void Init() { }
+
+        public bool IsRewardedReady(RewardedPlacement placement) => false;
 
         public void ShowRewarded(RewardedPlacement placement, Action<bool> onReward) => onReward?.Invoke(false);
 

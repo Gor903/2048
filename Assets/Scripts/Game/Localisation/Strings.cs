@@ -81,11 +81,10 @@ namespace Tilevault.Game.Localisation
             [Key.NewBest] = "New Best!",
             [Key.Retry] = "Retry",
             [Key.Home] = "Home",
-            [Key.KeepPlaying] = "Keep Playing",
+            [Key.KeepPlaying] = "Watch ad to keep playing",
 
             [Key.YouReached] = "You reached {0}!",
             [Key.KeepGoing] = "Keep going",
-            [Key.BackToHome] = "Back to Home",
 
             [Key.Pause] = "Pause",
             [Key.Paused] = "Paused",
@@ -95,6 +94,7 @@ namespace Tilevault.Game.Localisation
             [Key.Sound] = "Sound",
             [Key.Vibration] = "Vibration",
             [Key.PrivacySettings] = "Privacy settings",
+            [Key.PrivacyPolicy] = "Privacy policy",
             [Key.ResetProgress] = "Reset progress",
             [Key.ResetConfirm] = "Reset progress? This deletes every score and unlock.",
             [Key.Cancel] = "Cancel",
@@ -124,7 +124,10 @@ namespace Tilevault.Game.Localisation
             [Key.ThemeInUse] = "In use",
             [Key.ThemeUse] = "Use",
             [Key.WatchAdToUnlock] = "Watch ad to unlock",
+            [Key.ThemeLocked] = "Locked",
 
+            [Key.OfferCharges] = "Watch an ad to get {0} more {1}?",
+            [Key.WatchAd] = "Watch ad",
             [Key.OutOfCharges] = "Out of charges",
             [Key.TapTileToRemove] = "Tap a tile to remove it",
 
@@ -164,7 +167,6 @@ namespace Tilevault.Game.Localisation
 
             public const string YouReached = "win.reached";
             public const string KeepGoing = "win.keepgoing";
-            public const string BackToHome = "win.home";
 
             public const string Pause = "pause.action";
             public const string Paused = "pause.title";
@@ -174,6 +176,7 @@ namespace Tilevault.Game.Localisation
             public const string Sound = "settings.sound";
             public const string Vibration = "settings.vibration";
             public const string PrivacySettings = "settings.privacy";
+            public const string PrivacyPolicy = "settings.policy";
             public const string ResetProgress = "settings.reset";
             public const string ResetConfirm = "settings.resetconfirm";
             public const string Cancel = "settings.cancel";
@@ -203,7 +206,10 @@ namespace Tilevault.Game.Localisation
             public const string ThemeInUse = "theme.inuse";
             public const string ThemeUse = "theme.use";
             public const string WatchAdToUnlock = "theme.watchad";
+            public const string ThemeLocked = "theme.locked";
 
+            public const string OfferCharges = "power.offer";
+            public const string WatchAd = "power.watchad";
             public const string OutOfCharges = "power.empty";
             public const string TapTileToRemove = "power.taptile";
 

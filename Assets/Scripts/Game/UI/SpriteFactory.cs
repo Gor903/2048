@@ -8,6 +8,7 @@ namespace Tilevault.Game.UI
     {
         static readonly Dictionary<int, Sprite> RoundedCache = new Dictionary<int, Sprite>();
         static Sprite white;
+        static Sprite backArrow;
 
         public static Sprite White
         {
@@ -25,6 +26,47 @@ namespace Tilevault.Game.UI
                 }
                 return white;
             }
+        }
+
+        // Drawn rather than typed: a "←" glyph depends on which fallback font the phone has.
+        public static Sprite BackArrow
+        {
+            get
+            {
+                if (backArrow == null)
+                {
+                    const int size = 128;
+                    const float halfStroke = 7f;
+                    var tip = new Vector2(18, 64);
+                    var tail = new Vector2(112, 64);
+                    var upper = new Vector2(60, 106);
+                    var lower = new Vector2(60, 22);
+
+                    var tex = NewTexture(size, size);
+                    var pixels = new Color32[size * size];
+                    for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        var p = new Vector2(x + 0.5f, y + 0.5f);
+                        float distance = Mathf.Min(DistanceToSegment(p, tip, tail),
+                            Mathf.Min(DistanceToSegment(p, tip, upper), DistanceToSegment(p, tip, lower)));
+                        float alpha = Mathf.Clamp01(halfStroke - distance + 0.5f);
+                        pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                    }
+                    tex.SetPixels32(pixels);
+                    tex.Apply();
+                    backArrow = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+                    backArrow.name = "backArrow";
+                }
+                return backArrow;
+            }
+        }
+
+        static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * t);
         }
 
         public static Sprite RoundedRect(int radius)
