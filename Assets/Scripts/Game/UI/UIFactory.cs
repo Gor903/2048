@@ -150,16 +150,32 @@ namespace Tilevault.Game.UI
             return label;
         }
 
-        public static UiButton BottomButton(Transform parent, string text, Color fill, Color textColour, Action onClick)
+        // 150 units is over 44 pt on the narrowest iPhone, Apple's smallest comfortable tap target.
+        public const float BackTapSize = 150;
+        const float BackIconSize = 56, BackLeft = 10;
+
+        // centreY is how far below the parent's top the arrow sits, so it lines up with the row it shares.
+        public static Image BackArrow(Transform parent, Color colour, float centreY, Action onClick)
         {
-            UiButton button = Button(parent, text, fill, textColour, onClick, 36, 14);
-            RectTransform rect = button.RectTransform;
-            rect.anchorMin = new Vector2(0.5f, 0f);
-            rect.anchorMax = new Vector2(0.5f, 0f);
-            rect.pivot = new Vector2(0.5f, 0f);
-            rect.anchoredPosition = new Vector2(0, 150);
-            rect.sizeDelta = new Vector2(560, 100);
-            return button;
+            Image area = Panel(parent, Color.clear, 0, "Back");
+            RectTransform rect = area.rectTransform;
+            rect.anchorMin = new Vector2(0, 1);
+            rect.anchorMax = new Vector2(0, 1);
+            rect.pivot = new Vector2(0, 0.5f);
+            rect.anchoredPosition = new Vector2(BackLeft, -centreY);
+            rect.sizeDelta = new Vector2(BackTapSize, BackTapSize);
+
+            RectTransform iconRect = Rect("Icon", rect);
+            iconRect.sizeDelta = new Vector2(BackIconSize, BackIconSize);
+            var icon = iconRect.gameObject.AddComponent<Image>();
+            icon.sprite = SpriteFactory.BackArrow;
+            icon.color = colour;
+            icon.raycastTarget = false;
+
+            var button = area.gameObject.AddComponent<Button>();
+            button.targetGraphic = icon;
+            button.onClick.AddListener(() => onClick());
+            return icon;
         }
 
         public static LayoutElement SizedAs(GameObject go, float height = -1, float width = -1, float flexibleWidth = -1)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Tilevault.Game.Services;
 
@@ -11,19 +12,21 @@ namespace Tilevault.Tests
         static Func<string, string> Env(Dictionary<string, string> vars) =>
             name => vars.TryGetValue(name, out string value) ? value : null;
 
-        static Dictionary<string, string> AllLive() => new Dictionary<string, string>
+        static readonly AdIds[] Platforms = { AdIds.Android, AdIds.Ios };
+
+        static Dictionary<string, string> AllLive(AdIds ids) => new Dictionary<string, string>
         {
-            [AdSettings.AppIdVar] = "app",
-            [AdSettings.BannerIdVar] = "banner",
-            [AdSettings.RewardedExtraChargesIdVar] = "charges",
-            [AdSettings.RewardedContinueIdVar] = "continue",
-            [AdSettings.RewardedUnlockThemeIdVar] = "theme",
+            [ids.AppIdVar] = "app",
+            [ids.BannerIdVar] = "banner",
+            [ids.RewardedExtraChargesIdVar] = "charges",
+            [ids.RewardedContinueIdVar] = "continue",
+            [ids.RewardedUnlockThemeIdVar] = "theme",
         };
 
-        [Test]
-        public void EachPlacementGetsItsOwnUnit()
+        [TestCaseSource(nameof(Platforms))]
+        public void EachPlacementGetsItsOwnUnit(AdIds ids)
         {
-            AdSettings settings = AdSettings.FromEnvironment(Env(AllLive()));
+            AdSettings settings = AdSettings.FromEnvironment(Env(AllLive(ids)), ids);
 
             Assert.AreEqual("banner", settings.Banner);
             Assert.AreEqual("charges", settings.RewardedId(RewardedPlacement.ExtraCharges));
@@ -39,47 +42,71 @@ namespace Tilevault.Tests
                 Assert.IsNotEmpty(settings.RewardedId(placement), $"{placement} has no ad unit.");
         }
 
-        [Test]
-        public void UnsetOrBlankVarsFallBackToTestIds()
+        [TestCaseSource(nameof(Platforms))]
+        public void UnsetOrBlankVarsFallBackToTestIds(AdIds ids)
         {
-            var vars = new Dictionary<string, string> { [AdSettings.RewardedContinueIdVar] = "  " };
-            AdSettings settings = AdSettings.FromEnvironment(Env(vars));
+            var vars = new Dictionary<string, string> { [ids.RewardedContinueIdVar] = "  " };
+            AdSettings settings = AdSettings.FromEnvironment(Env(vars), ids);
 
-            Assert.AreEqual(AdSettings.TestBannerId, settings.Banner);
+            Assert.AreEqual(ids.TestBannerId, settings.Banner);
             foreach (RewardedPlacement placement in Enum.GetValues(typeof(RewardedPlacement)))
-                Assert.AreEqual(AdSettings.TestRewardedId, settings.RewardedId(placement));
-            Assert.AreEqual(AdSettings.TestAppId, AdSettings.AppIdFrom(Env(vars)));
+                Assert.AreEqual(ids.TestRewardedId, settings.RewardedId(placement));
+            Assert.AreEqual(ids.TestAppId, AdSettings.AppIdFrom(Env(vars), ids));
         }
 
-        [Test]
-        public void ValuesAreTrimmed()
+        [TestCaseSource(nameof(Platforms))]
+        public void ValuesAreTrimmed(AdIds ids)
         {
-            Dictionary<string, string> vars = AllLive();
-            vars[AdSettings.RewardedUnlockThemeIdVar] = " theme\n";
-            vars[AdSettings.AppIdVar] = " app ";
+            Dictionary<string, string> vars = AllLive(ids);
+            vars[ids.RewardedUnlockThemeIdVar] = " theme\n";
+            vars[ids.AppIdVar] = " app ";
 
-            Assert.AreEqual("theme", AdSettings.FromEnvironment(Env(vars)).RewardedId(RewardedPlacement.UnlockTheme));
-            Assert.AreEqual("app", AdSettings.AppIdFrom(Env(vars)));
+            Assert.AreEqual("theme", AdSettings.FromEnvironment(Env(vars), ids).RewardedId(RewardedPlacement.UnlockTheme));
+            Assert.AreEqual("app", AdSettings.AppIdFrom(Env(vars), ids));
         }
 
-        [Test]
-        public void LiveIdsNeedAllFiveVars()
+        [TestCaseSource(nameof(Platforms))]
+        public void LiveIdsNeedAllFiveVars(AdIds ids)
         {
-            Assert.IsTrue(AdSettings.HasLiveIds(Env(AllLive())));
+            Assert.IsTrue(AdSettings.HasLiveIds(Env(AllLive(ids)), ids));
 
-            foreach (string name in AdSettings.RequiredVars)
+            foreach (string name in ids.RequiredVars)
             {
-                Dictionary<string, string> vars = AllLive();
+                Dictionary<string, string> vars = AllLive(ids);
                 vars.Remove(name);
-                Assert.IsFalse(AdSettings.HasLiveIds(Env(vars)), $"Missing {name} still counted as live.");
+                Assert.IsFalse(AdSettings.HasLiveIds(Env(vars), ids), $"Missing {name} still counted as live.");
             }
-            Assert.AreEqual(5, AdSettings.RequiredVars.Count);
+            Assert.AreEqual(5, ids.RequiredVars.Count);
+        }
+
+        [Test]
+        public void PlatformsShareNoIdAndNoVariable()
+        {
+            CollectionAssert.IsEmpty(AdIds.Android.RequiredVars.Intersect(AdIds.Ios.RequiredVars));
+            Assert.AreNotEqual(AdIds.Android.TestAppId, AdIds.Ios.TestAppId);
+            Assert.AreNotEqual(AdIds.Android.TestBannerId, AdIds.Ios.TestBannerId);
+            Assert.AreNotEqual(AdIds.Android.TestRewardedId, AdIds.Ios.TestRewardedId);
+        }
+
+        [Test]
+        public void AndroidLiveIdsDoNotCountForIos()
+        {
+            Assert.IsFalse(AdSettings.HasLiveIds(Env(AllLive(AdIds.Android)), AdIds.Ios));
+        }
+
+        // CI secrets and .env already carry these names, so renaming one silently ships test ads.
+        [Test]
+        public void VariableNamesMatchTheSecrets()
+        {
+            Assert.AreEqual("TILEVAULT_ADMOB_APP_ID", AdIds.Android.AppIdVar);
+            Assert.AreEqual("TILEVAULT_ADMOB_REWARDED_CONTINUE_ID", AdIds.Android.RewardedContinueIdVar);
+            Assert.AreEqual("TILEVAULT_ADMOB_IOS_APP_ID", AdIds.Ios.AppIdVar);
         }
 
         [Test]
         public void TheOldSharedRewardedVarIsGone()
         {
-            CollectionAssert.DoesNotContain(AdSettings.RequiredVars, "TILEVAULT_ADMOB_REWARDED_ID");
+            CollectionAssert.DoesNotContain(AdIds.Android.RequiredVars, "TILEVAULT_ADMOB_REWARDED_ID");
         }
     }
 }

@@ -172,8 +172,8 @@ namespace Tilevault.Editor
             }
 
             // Test IDs in a store build would serve no paid ads and break AdMob policy.
-            if (!AdIdsBuildStep.HasLiveIds)
-                problems.Add($"AdMob IDs are not set: {string.Join(", ", AdSettings.RequiredVars)} must all be in the environment.");
+            if (!AdIdsBuildStep.HasLiveIds(AdIds.Android))
+                problems.Add($"AdMob IDs are not set: {string.Join(", ", AdIds.Android.RequiredVars)} must all be in the environment.");
 
             problems.AddRange(VerifyAdsBuildSteps());
 
